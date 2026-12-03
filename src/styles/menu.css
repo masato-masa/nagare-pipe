@@ -20,11 +20,6 @@
   place-items: center;
   filter: drop-shadow(0 4px 10px rgb(75 68 112 / 0.22));
 }
-.hero-svg {
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
 @media (max-height: 600px) {
   .home-hero {
     width: min(44vw, 150px);
@@ -64,21 +59,105 @@
 }
 
 
-/* ホームの絵（パイプに 水が 流れる） */
-.hero {
+/* ホームの絵: 蛇口から しずくが 落ち、ジョイント → 水の パイプ → 排水口 */
+.hero-art {
+  position: relative;
   width: 100%;
   height: 100%;
+  border-radius: 17%;
+  background: #eaf1f8;
+  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.7);
+  overflow: hidden;
 }
-.hero-svg {
+.hero-art img {
+  position: absolute;
   display: block;
-  width: 100%;
+  height: auto;
+}
+.hero-faucet {
+  left: 26%;
+  top: 4%;
+  width: 46%;
+}
+.hero-drop {
+  left: 29.4%;
+  top: 55%;
+  width: 7%;
+  transform-origin: 50% 0;
+  animation: hero-fall 1.6s ease-in infinite;
+}
+@keyframes hero-fall {
+  0% {
+    transform: translateY(-20%) scale(0.4);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  80% {
+    transform: translateY(150%) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(190%) scale(1);
+    opacity: 0;
+  }
+}
+.hero-joint {
+  left: 20%;
+  top: 68%;
+  width: 26%;
+}
+.hero-pipe {
+  position: absolute;
+  left: 37%;
+  top: 74.5%;
+  width: 42%;
+  height: 14%;
+  display: flex;
+  overflow: visible;
+}
+.hero-pipe img {
+  position: static;
   height: 100%;
+  width: auto;
+  flex: none;
+}
+.hero-pipe img.m {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+}
+.hero-pipe .hero-bead {
+  position: absolute;
+  height: 38%;
+  width: auto;
+  top: 31%;
+  left: 14%;
+  animation: hero-bead 2.2s linear infinite;
+}
+@keyframes hero-bead {
+  from {
+    transform: translateX(0);
+    opacity: 0;
+  }
+  15%,
+  80% {
+    opacity: 1;
+  }
+  to {
+    transform: translateX(430%);
+    opacity: 0;
+  }
+}
+.hero-drain {
+  right: 3%;
+  top: 70%;
+  width: 24%;
 }
 @media (prefers-reduced-motion: reduce) {
-  .hero-flow,
-  .drift,
-  .grow {
+  .hero-drop,
+  .hero-bead {
     animation: none !important;
-    stroke-dashoffset: 0 !important;
   }
 }

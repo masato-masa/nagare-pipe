@@ -12,6 +12,7 @@
     "touch": "node scripts/touch-audit.mjs http://localhost:5441",
     "touchsim": "node --experimental-strip-types scripts/touch-sim.ts",
     "clear": "node scripts/touch-clear.mjs http://localhost:5441",
+    "art": "node scripts/slice-art.mjs",
     "icons": "node --experimental-strip-types scripts/build-icons.mjs",
     "deploy": "node scripts/deploy-pages.mjs"
   },

@@ -1,16 +1,17 @@
 import { getLevel, nextLevelId, worldIndexOf } from '../../levels.ts';
 import { LETTERS, TECH, errorsOf, hintFor, puzOf, valid, type Errs, type Hint } from '../../logic.ts';
-import { BAD, GOOD, HINT, INK, NODE, NODE_EDGE, PIPE, PIPE_EDGE, WATER, WATER_DEEP, arrowHead } from '../art.ts';
+import { BAD, HINT, INK, WATER_DEEP, arrowHead, artUrl, dropHtml, drainHtml, faucetHtml, jointHtml, pipeHtml, plaqueHtml, preloadArt } from '../art.ts';
 import { iconBack, iconGear, iconHelp, iconHint, iconReset, iconUndo } from '../icons.ts';
 import { openHelpSheet, openSettingsSheet } from '../sheets.ts';
 import { sfx } from '../sfx.ts';
-import { TAG_H, TAG_W, computeLayout, type Layout, type Seg } from '../layout.ts';
+import { TAG_W, computeLayout, type Layout, type Seg } from '../layout.ts';
 import { Tap, pickButton, pickEdge, tuneNow, type Geo, type Rect } from '../touch.ts';
 import type { Deps } from '../types.ts';
 
 const stars = (n: number): string => [0, 1, 2].map((i) => `<span class="star${i < n ? ' on' : ''}">★</span>`).join('');
 const reduced = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const SVGNS = 'http://www.w3.org/2000/svg';
+const f1 = (n: number): string => (Math.round(n * 10) / 10).toString();
 
 export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () => void {
   const def = getLevel(levelId);
@@ -92,6 +93,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
       </footer>
       <div class="overlay game-message" hidden>
         <div class="sheet message-card">
+          <img class="message-valve" src="${artUrl('valve')}" alt="" />
           <p class="message-title">ぜんぶ 流れた！</p>
           <p class="message-stars"></p>
           <p class="message-sub"></p>
@@ -121,9 +123,11 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     parent?.appendChild(e);
     return e;
   };
-  // レイヤー: 管 → 水 → 矢じり → 点 → ふだ → ヒント
+  preloadArt();
+  // レイヤー: 管 → 水 → 蛇口・排水口 → 矢じり → 点 → ふだ → ヒント
   const gPipe = mk('g', { class: 'l-pipe', 'pointer-events': 'none' }, board);
   const gWater = mk('g', { class: 'l-water', 'pointer-events': 'none' }, board);
+  const gEnd = mk('g', { class: 'l-end', 'pointer-events': 'none' }, board);
   const gArrow = mk('g', { class: 'l-arrow', 'pointer-events': 'none' }, board);
   const gNode = mk('g', { class: 'l-node', 'pointer-events': 'none' }, board);
   const gTag = mk('g', { class: 'l-tag', 'pointer-events': 'none' }, board);
@@ -178,83 +182,109 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
   // ---- 描く ----
   const hintNodes = (): Set<number> => (curHint && curHint.kind === 'move' ? new Set(curHint.nodes) : new Set());
   const hintEdges = (): Set<number> => (curHint && curHint.kind === 'move' ? new Set(curHint.edges) : curHint && curHint.kind === 'mistake' ? new Set(curHint.edges) : new Set());
+  // 管の 太さ（金具の 高さ）。点の 半径に 比例（320 幅で 約 20px）
+  const pipeT = (): number => nr * 1.5;
   const drawPipes = (): void => {
     gPipe.replaceChildren();
     gWater.replaceChildren();
+    gEnd.replaceChildren();
     gArrow.replaceChildren();
+    const T = pipeT();
+    let pipes = '';
+    let waters = '';
+    let ends = '';
+    let arrows = '';
     level.e.forEach((ed, i) => {
       const s = segs[i]!;
       const bad = errs.edges.has(i);
-      const dpath = `M${s.a[0]} ${s.a[1]} L${s.b[0]} ${s.b[1]}`;
-      if (sel === i) mk('path', { d: dpath, stroke: '#9179d1', 'stroke-width': 22, 'stroke-linecap': 'round', 'stroke-opacity': 0.4, fill: 'none' }, gPipe);
-      mk('path', { d: dpath, stroke: bad ? '#e9a5ab' : PIPE_EDGE, 'stroke-width': 15, 'stroke-linecap': 'round', fill: 'none' }, gPipe);
-      mk('path', { d: dpath, stroke: PIPE, 'stroke-width': 10, 'stroke-linecap': 'round', fill: 'none' }, gPipe);
+      const ux = Math.cos(s.ang);
+      const uy = Math.sin(s.ang);
+      // 管は 点の 中心から 中心まで（点の ジョイントが 上から かぶさる）
+      const a0: [number, number] = ed[0] >= 0 ? [s.a[0] - ux * nr, s.a[1] - uy * nr] : s.a;
+      const b0: [number, number] = ed[1] >= 0 ? [s.b[0] + ux * nr, s.b[1] + uy * nr] : s.b;
+      const len = Math.hypot(b0[0] - a0[0], b0[1] - a0[1]);
+      const flip = ux < 0; // 金具の 反射が 下に ならない よう、左向きは 180 度 回して 描く
+      const deg = ((s.ang + (flip ? Math.PI : 0)) * 180) / Math.PI;
+      const tf = `translate(${f1((a0[0] + b0[0]) / 2)} ${f1((a0[1] + b0[1]) / 2)}) rotate(${f1(deg)})`;
+      let under = '';
+      if (sel === i) under += `<rect x="${f1(-len / 2 - 4)}" y="${f1(-T / 2 - 5)}" width="${f1(len + 8)}" height="${f1(T + 10)}" rx="${f1(T / 2 + 5)}" fill="#9179d1" fill-opacity="0.42" />`;
+      if (bad) under += `<rect x="${f1(-len / 2 - 3)}" y="${f1(-T / 2 - 4)}" width="${f1(len + 6)}" height="${f1(T + 8)}" rx="${f1(T / 2 + 4)}" fill="${BAD}" fill-opacity="0.42" />`;
+      pipes += `<g transform="${tf}">${under}${pipeHtml(len, T, false)}</g>`;
       if (val[i]) {
-        const w = mk('path', { d: dpath, stroke: bad ? '#f0a39a' : WATER, 'stroke-width': 7, 'stroke-linecap': 'round', fill: 'none', 'data-role': 'water', 'data-edge': i }, gWater);
-        if (fresh.has(i)) {
-          w.setAttribute('pathLength', '1');
-          w.classList.add('grow');
-          w.style.setProperty('--gd', `${(depth[i] ?? 0) * 0.12}s`);
-        } else if (!noMotion && !bad) {
-          mk('path', { d: dpath, stroke: '#ffffff', 'stroke-opacity': 0.55, 'stroke-width': 2.4, 'stroke-linecap': 'round', fill: 'none', 'stroke-dasharray': '2 11', class: 'drift' }, gWater);
-        }
+        const grow = fresh.has(i);
+        const cls = grow ? `wfill grow${flip ? ' rev' : ''}` : 'wfill';
+        const style = grow ? ` style="--gd:${((depth[i] ?? 0) * 0.12).toFixed(2)}s"` : '';
+        let body = `<g class="${cls}"${style}>${pipeHtml(len, T, true)}</g>`;
+        if (bad) body += `<rect x="${f1(-len / 2)}" y="${f1(-T / 2)}" width="${f1(len)}" height="${f1(T)}" rx="${f1(T / 2)}" fill="${BAD}" fill-opacity="0.3" />`;
+        else if (!grow && !noMotion) body += `<g class="bead" style="--len:${f1(len)};--dir:${flip ? -1 : 1};animation-delay:${((i * 0.37) % 2.4).toFixed(2)}s">${dropHtml(T * 0.34)}</g>`;
+        waters += `<g transform="${tf}">${body}</g>`;
       }
-      // 矢じり（点に 入る 手前）
-      const ax = s.b[0] - Math.cos(s.ang) * (level.e[i]![1] >= 0 ? 3 : 0);
-      const ay = s.b[1] - Math.sin(s.ang) * (level.e[i]![1] >= 0 ? 3 : 0);
-      gArrow.insertAdjacentHTML('beforeend', `<g>${arrowHead(ax, ay, s.ang, 8, val[i] ? WATER_DEEP : PIPE_EDGE)}</g>`);
-      // 入口・出口の しるし
-      if (ed[0] < 0) mk('circle', { cx: s.a[0], cy: s.a[1], r: 6.5, fill: WATER_DEEP, stroke: '#fff', 'stroke-width': 2 }, gArrow);
-      if (ed[1] < 0) mk('circle', { cx: s.b[0], cy: s.b[1], r: 6.5, fill: '#fff', stroke: WATER_DEEP, 'stroke-width': 3 }, gArrow);
+      if (ed[0] < 0) ends += `<g transform="translate(${f1(s.a[0])} ${f1(s.a[1])})">${faucetHtml(nr * 2.2)}</g>`;
+      if (ed[1] < 0) ends += `<g transform="translate(${f1(s.b[0])} ${f1(s.b[1])})">${drainHtml(nr * 2.2)}</g>`;
+      // 矢じり（点に 入る 手前）。出口は 排水口が 向きを 示す
+      if (ed[1] >= 0) arrows += arrowHead(s.b[0] - ux * 3, s.b[1] - uy * 3, s.ang, 9, val[i] ? '#1b6aa3' : '#7a5412');
     });
+    gPipe.innerHTML = pipes;
+    gWater.innerHTML = waters;
+    gEnd.innerHTML = ends;
+    gArrow.innerHTML = arrows;
   };
   const drawNodes = (): void => {
     gNode.replaceChildren();
     const hn = hintNodes();
+    let out = '';
     for (let v = 0; v < level.n; v++) {
       const [x, y] = toPx(pts[v]!);
       const bad = errs.nodes.has(v);
       const done = nodeDone(v) && !bad;
-      const g = mk('g', { transform: `translate(${x} ${y})`, 'data-role': 'node', 'data-node': v }, gNode);
-      if (hn.has(v)) mk('circle', { r: nr + 7, fill: HINT, 'fill-opacity': 0.16, stroke: HINT, 'stroke-width': 2.6, 'stroke-dasharray': '5 4', class: 'hint-ring' }, g);
-      mk('circle', { r: nr, fill: bad ? '#fbe3e4' : done ? '#fff3cf' : NODE, stroke: bad ? BAD : done ? GOOD : NODE_EDGE, 'stroke-width': bad ? 3.4 : 3 }, g);
-      const t = mk('text', { y: nr * 0.36, 'text-anchor': 'middle', 'font-size': nr * 1.05, 'font-weight': 800, fill: bad ? BAD : INK }, g);
-      t.textContent = LETTERS[v]!;
+      let g = '';
+      if (hn.has(v)) g += `<circle r="${f1(nr + 9)}" fill="${HINT}" fill-opacity="0.16" stroke="${HINT}" stroke-width="2.6" stroke-dasharray="5 4" class="hint-ring" />`;
+      if (bad) g += `<circle r="${f1(nr * 1.45)}" fill="${BAD}" fill-opacity="0.38" stroke="${BAD}" stroke-width="2.4" />`;
+      g += jointHtml(nr * 2.25, done);
+      g += `<text y="${f1(nr * 0.34)}" text-anchor="middle" font-size="${f1(nr * 0.95)}" font-weight="800" fill="${bad ? BAD : INK}" stroke="#fff" stroke-width="3.2" stroke-linejoin="round" paint-order="stroke">${LETTERS[v]}</text>`;
+      out += `<g transform="translate(${f1(x)} ${f1(y)})" data-role="node" data-node="${v}">${g}</g>`;
     }
+    gNode.innerHTML = out;
   };
   const drawTags = (): void => {
     gTag.replaceChildren();
     gHint.replaceChildren();
     const he = hintEdges();
+    let out = '';
     level.e.forEach((_ed, i) => {
       const s = segs[i]!;
       const bad = errs.edges.has(i);
-      const g = mk('g', { transform: `translate(${s.mid[0]} ${s.mid[1]})`, 'data-role': 'tag', 'data-edge': i, 'data-val': val[i] || 0 }, gTag);
       const locked = given[i] !== 0;
       const isHintTarget = curHint && curHint.kind === 'move' && hintStage === 2 && curHint.edge === i;
       const isMistake = curHint && curHint.kind === 'mistake' && curHint.edges.includes(i);
-      const stroke = bad || isMistake ? BAD : sel === i ? '#7a62c6' : isHintTarget ? HINT : he.has(i) ? HINT : locked ? WATER_DEEP : '#b7bfd3';
-      const sw = sel === i || isHintTarget || he.has(i) || bad ? 3 : 2.2;
+      // ふだの まわりの わく（なにも なければ 透明。touch-audit が rect の 中心を 狙う）
+      const ring = bad || isMistake ? BAD : sel === i ? '#7a62c6' : isHintTarget || he.has(i) ? HINT : locked ? WATER_DEEP : '';
+      const sw = sel === i || isHintTarget || he.has(i) || bad ? 3 : 2.4;
       const nts = notes[i]!;
       const nl: number[] = [];
       for (let v = 1; v <= m; v++) if ((nts >> v) & 1) nl.push(v);
+      let g = '';
+      let w = TAG_W + 4;
+      let h = 21.5;
       if (!val[i] && nl.length && !isHintTarget) {
         const per = 4;
         const rows = Math.ceil(nl.length / per);
-        const h = Math.max(TAG_H, rows * 9.5 + 8);
-        mk('rect', { x: -19, y: -h / 2, width: 38, height: h, rx: 7, fill: '#fff', stroke, 'stroke-width': sw, 'stroke-dasharray': sel === i ? '0' : '3 2' }, g);
-        for (let r = 0; r < rows; r++) {
-          const t = mk('text', { y: -h / 2 + 11 + r * 9.5, 'text-anchor': 'middle', 'font-size': 8.5, 'font-weight': 700, fill: '#7d6f86' }, g);
-          t.textContent = nl.slice(r * per, r * per + per).join(' ');
-        }
+        w = 40;
+        h = Math.max(h, rows * 9.5 + 10);
+        g += plaqueHtml(w, h);
+        for (let r = 0; r < rows; r++) g += `<text y="${f1(-h / 2 + 12 + r * 9.5)}" text-anchor="middle" font-size="8.5" font-weight="800" fill="${INK}">${nl.slice(r * per, r * per + per).join(' ')}</text>`;
       } else {
-        mk('rect', { x: -TAG_W / 2, y: -TAG_H / 2, width: TAG_W, height: TAG_H, rx: 8, fill: locked ? '#eaf6fd' : isHintTarget ? '#fff0dc' : '#fff', stroke, 'stroke-width': sw, 'stroke-dasharray': !val[i] && !isHintTarget ? '3 2' : '0' }, g);
+        g += plaqueHtml(w, h);
         const shown = isHintTarget && curHint && curHint.kind === 'move' ? curHint.value : val[i];
-        const t = mk('text', { y: 5.6, 'text-anchor': 'middle', 'font-size': shown && shown > 9 ? 14 : 16, 'font-weight': 800, fill: bad ? BAD : isHintTarget ? '#c4650a' : locked ? '#2a7aa8' : INK }, g);
-        t.textContent = shown ? String(shown) : '？';
-        if (!shown) t.setAttribute('fill', '#b3a8b8');
+        const fill = !shown ? '#6d5442' : bad ? '#a3141f' : isHintTarget ? '#8a3f00' : locked ? '#0f3a5c' : INK;
+        const fs = shown && shown > 9 ? 14 : 16;
+        g += `<text y="5.6" text-anchor="middle" font-size="${fs}" font-weight="800" fill="${fill}"${shown ? ' stroke="#fff" stroke-opacity="0.35" stroke-width="2" paint-order="stroke"' : ''}>${shown ? shown : '？'}</text>`;
       }
+      const glow = sel === i ? `<rect x="${-w / 2 - 3}" y="${f1(-h / 2 - 3)}" width="${w + 6}" height="${f1(h + 6)}" rx="8" fill="none" stroke="#9179d1" stroke-opacity="0.45" stroke-width="3" />` : '';
+      g += `${glow}<rect x="${-w / 2}" y="${f1(-h / 2)}" width="${w}" height="${f1(h)}" rx="5" fill="none" ${ring ? `stroke="${ring}" stroke-width="${sw}"` : 'stroke="none"'} />`;
+      out += `<g transform="translate(${f1(s.mid[0])} ${f1(s.mid[1])})" data-role="tag" data-edge="${i}" data-val="${val[i] || 0}">${g}</g>`;
     });
+    gTag.innerHTML = out;
   };
   const drawPad = (): void => {
     const u = usedVals();
@@ -354,13 +384,15 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
       flowAll();
       const maxD = Math.max(...depth);
       for (let d = 0; d <= maxD; d++) later(() => sfx.flow(d), d * 120);
-      for (let i = 0; i < 14; i++) {
-        const sp = document.createElement('i');
-        sp.className = 'spark';
+      // しずくが 盤の 下から 上って いく
+      for (let i = 0; i < 12; i++) {
+        const sp = document.createElement('img');
+        sp.className = 'rise';
+        sp.alt = '';
+        sp.src = artUrl('drop');
         sp.style.left = `${6 + Math.random() * 88}%`;
-        sp.style.top = `${6 + Math.random() * 88}%`;
-        sp.style.animationDelay = `${0.5 + Math.random() * 0.5}s`;
-        sp.textContent = '✦';
+        sp.style.animationDelay = `${0.25 + Math.random() * 0.9}s`;
+        sp.style.width = `${12 + Math.random() * 8}px`;
         stage.appendChild(sp);
       }
     }
