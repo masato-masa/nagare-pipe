@@ -30,15 +30,8 @@ export function openHelpSheet(wi = 0): void {
   if (wi >= 0) items.push(cell(pieceSvg('hint'), 'ヒント', '2 だんかい'));
   const cols = items.length > 3 ? 3 : items.length;
   openSheet(
-    `<h2 class="sheet-title">遊びかた</h2>
-     <ul class="help-list">
-       <li>パイプ（辺）に <b>水量</b>（数）を 入れる。ぜんぶ 入ると おわり</li>
-       <li>どの 点でも <b>入る 水 ＝ 出る 水</b>（矢印の 向きが 水の 向き）</li>
-       <li>数は <b>1 から パイプの 数まで、1 回ずつ</b></li>
-       <li>パイプを <b>タップ</b> → 下の 数字を タップ。<b>メモ</b>で こうほを 書ける</li>
-     </ul>
-     ${demoSvg()}
-     <div class="lg-grid lg-many" style="grid-template-columns:repeat(${cols}, minmax(0, 1fr))">${items.join('')}</div>
+    `<h2 class="sheet-title">遊び方</h2>
+     <ul class="help-list" style="list-style:none;padding-left:0"><li>パイプに水量を入れます。どの点でも入る水と出る水が同じで、数は1からパイプの数まで1回ずつ使います。</li></ul>
      <button class="sheet-btn sheet-close" type="button">とじる</button>`,
   );
 }
