@@ -69,16 +69,16 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     <div class="app game-screen">
       <header class="header">
         <div class="header-row">
-          <div class="header-left"><button class="icon-btn back-btn" type="button" aria-label="もどる">${iconBack()}</button></div>
+          <div class="header-left"><button class="icon-btn back-btn" type="button" aria-label="戻る">${iconBack()}</button></div>
           <h1 class="title">ステージ ${level.id}</h1>
           <div class="header-actions">
             <button class="icon-btn help-btn" type="button" aria-label="遊びかた">${iconHelp()}</button>
             <button class="icon-btn settings-btn" type="button" aria-label="設定">${iconGear()}</button>
           </div>
         </div>
-        <div class="status-bar"><span class="stat prog" aria-label="水が 通った 辺"></span></div>
+        <div class="status-bar"><span class="stat prog" aria-label="水が通った辺"></span></div>
       </header>
-      <div class="board-wrap"><div class="stage"><svg class="board" xmlns="${SVGNS}" role="img" aria-label="盤。パイプを タップして えらび、下の 数字で 水量を 入れる"></svg></div></div>
+      <div class="board-wrap"><div class="stage"><svg class="board" xmlns="${SVGNS}" role="img" aria-label="盤。パイプをタップして選び、下の数字で水量を入れる"></svg></div></div>
       <p class="msg" aria-live="polite"></p>
       <p class="sr-only" aria-live="polite"></p>
       <div class="pad" style="grid-template-columns:repeat(${cols}, minmax(0, 1fr))" role="group" aria-label="数字">
@@ -86,20 +86,20 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
       </div>
       <footer class="footer tools">
         <button class="mode-btn memo-btn" type="button" aria-pressed="false">メモ</button>
-        <button class="mode-btn clear-btn" type="button">けす</button>
-        <button class="tool undo-btn" type="button" aria-label="ひとつもどす" disabled>${iconUndo()}</button>
-        <button class="tool retry-btn" type="button" aria-label="やりなおし">${iconReset()}</button>
+        <button class="mode-btn clear-btn" type="button">消す</button>
+        <button class="tool undo-btn" type="button" aria-label="一つ戻す" disabled>${iconUndo()}</button>
+        <button class="tool retry-btn" type="button" aria-label="やり直し">${iconReset()}</button>
         <button class="tool hint-btn" type="button" aria-label="ヒント">${iconHint()}</button>
       </footer>
       <div class="overlay game-message" hidden>
         <div class="sheet message-card">
           <img class="message-valve" src="${artUrl('valve')}" alt="" />
-          <p class="message-title">ぜんぶ 流れた！</p>
+          <p class="message-title">全部流れた！</p>
           <p class="message-stars"></p>
           <p class="message-sub"></p>
           <div class="message-buttons">
-            <button class="sheet-btn next-btn" type="button">つぎへ</button>
-            <button class="sheet-btn quiet again-btn" type="button">もういちど</button>
+            <button class="sheet-btn next-btn" type="button">次へ</button>
+            <button class="sheet-btn quiet again-btn" type="button">もう一度</button>
             <button class="sheet-btn quiet select-btn" type="button">ステージへ</button>
           </div>
         </div>
@@ -301,7 +301,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     padEl.classList.toggle('memo', noteMode);
   };
   const drawProg = (): void => {
-    progEl.innerHTML = `<span class="stat-label">水が 通った 辺</span><b class="stat-num">${filled()}</b><span class="stat-label">/ ${m}</span>`;
+    progEl.innerHTML = `<span class="stat-label">水が通った辺</span><b class="stat-num">${filled()}</b><span class="stat-label">/ ${m}</span>`;
   };
   const redraw = (): void => {
     drawPipes();
@@ -329,8 +329,8 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
 
   // ---- 表示 ----
   const baseMsg = (): string => (sel >= 0 ? selMsg() : wi === 0 && filled() === given.filter((x) => x).length ? WORLD_TIP() : tipFor());
-  const WORLD_TIP = (): string => 'パイプ（辺）を タップして えらび、下の 数字で 水量を 入れよう';
-  const tipFor = (): string => 'パイプを えらんで 数を 入れよう（入る 水 ＝ 出る 水）';
+  const WORLD_TIP = (): string => 'パイプ（辺）をタップして選び、下の数字で水量を入れよう';
+  const tipFor = (): string => 'パイプを選んで数を入れよう（入る水 ＝ 出る水）';
   const selMsg = (): string => {
     const [a, b] = level.e[sel]!;
     const ls: string[] = [];
@@ -344,7 +344,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     msgEl.classList.toggle('note', note);
     if (ms) noteTimer = window.setTimeout(() => setMsg(baseMsg()), ms);
   };
-  const errMsg = (): string => 'ルールに あわない ところが あるよ（赤い ところ）';
+  const errMsg = (): string => 'ルールに合わないところがあるよ（赤いところ）';
   const refresh = (): void => {
     errs = errorsOf(P, val);
     undoBtn.disabled = (undoStack.length === 0 && !stash) || cleared;
@@ -397,11 +397,11 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
       }
     }
     later(() => sfx.clear(), noMotion ? 0 : Math.max(...depth) * 120 + 350);
-    srEl.textContent = 'ぜんぶ 流れたよ';
+    srEl.textContent = '全部流れたよ';
     overlayTimer = window.setTimeout(() => {
       if (disposed) return;
       q('.message-stars').innerHTML = stars(stn);
-      q('.message-sub').textContent = hintsUsed ? `答えを 見た ヒント ${hintsUsed} 回` : '答えを 見たヒントなし';
+      q('.message-sub').textContent = hintsUsed ? `答えを見たヒント ${hintsUsed} 回` : '答えを見たヒントなし';
       q('.game-message').hidden = false;
     }, noMotion ? 300 : 1500 + Math.max(...depth) * 120);
   };
@@ -436,7 +436,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
   const press = (v: number): void => {
     if (cleared) return;
     if (sel < 0) {
-      setMsg('先に パイプを タップして えらんでね', true, 2200);
+      setMsg('先にパイプをタップしてえらんでね', true, 2200);
       return;
     }
     if (given[sel]) return;
@@ -599,19 +599,19 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     const nn = nodeNames(hh.nodes);
     switch (hh.level) {
       case 1:
-        return `点 ${nn}：わからない 辺は 1 本だけ`;
+        return `点 ${nn}：分からない辺は 1 本だけ`;
       case 2:
-        return hh.nodes.length ? `点 ${nn}：使った 数は 消える。2 本の 組を 考えよう` : '使った 数を 消して 見よう';
+        return hh.nodes.length ? `点 ${nn}：使った数は消える。2 本の組を考えよう` : '使った数を消して見よう';
       case 3:
-        return `点 ${nn}：入る ＝ 出る の 組を 並べよう`;
+        return `点 ${nn}：入る ＝ 出るの組を並べよう`;
       case 4:
-        return '入口の 合計 ＝ 出口の 合計 を 見よう';
+        return '入口の合計 ＝ 出口の合計を見よう';
       case 5:
-        return `点 ${nn} を まとめて 1 つの 点と 見よう`;
+        return `点 ${nn} をまとめて 1 つの点と見よう`;
       case 6:
-        return 'だいだいの 辺に 仮に 数を 置いて 矛盾を さがそう';
+        return 'オレンジの辺に仮に数を置いて矛盾を探そう';
       default:
-        return 'だいだいの 辺を 見てみよう';
+        return 'オレンジの辺を見てみよう';
     }
   };
   const doHint = (): void => {
@@ -621,7 +621,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
       hintsUsed++;
       sfx.hint();
       sel = curHint.edge;
-      setMsg(`${edgeName(curHint.edge)} は ${curHint.value}（${TECH[curHint.level]?.name || 'ヒント'}）。★ に ひびくよ`, true);
+      setMsg(`${edgeName(curHint.edge)} は ${curHint.value}（${TECH[curHint.level]?.name || 'ヒント'}）。★ にひびくよ`, true);
       refresh();
       persist();
       armHint();
@@ -637,8 +637,8 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     else if (hh.level > 6) {
       hintStage = 2;
       hintsUsed++;
-      setMsg(`${edgeName(hh.edge)} は ${hh.value}。★ に ひびくよ`, true);
-    } else setMsg(`手筋「${hh.name}」― ${lookText(hh)}。もう 一度で 答え（★に ひびく）`, true);
+      setMsg(`${edgeName(hh.edge)} は ${hh.value}。★ にひびくよ`, true);
+    } else setMsg(`手筋「${hh.name}」― ${lookText(hh)}。もう一度で答え（★にひびく）`, true);
     drawNodes();
     drawTags();
     persist();

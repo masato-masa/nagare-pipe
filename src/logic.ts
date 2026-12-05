@@ -24,14 +24,14 @@ export const TECH = [
   { name: '仮置き', short: '仮置き' },
 ];
 export const WORLD_TEXT = [
-  { name: 'ひとつだけ わからない', teach: '点に入る 水と 出る 水は 同じ。わからない 辺が 1 本だけの 点を さがそう' },
-  { name: '1回ずつ', teach: '数は 1 回ずつ。つかった 数は 消えるよ。組が 1 通りしか ない 点も 見つけよう' },
-  { name: 'くみあわせ', teach: '3 本以上 わからない 点は、和が 合う 組を ぜんぶ 並べて 絞ろう' },
-  { name: 'ぜんたいで みる', teach: '入口の 合計 ＝ 出口の 合計。点ごとでは 見えない 関係を 使おう' },
-  { name: 'ぜんたい ＋ 組み合わせ', teach: '全体の 収支と 和の組を 行ったり 来たり。何度も 使うよ' },
-  { name: 'まとまりで みる', teach: '点を まとめて 囲むと、境界を 通る 水の 出入りも 同じ' },
-  { name: 'かりおき', teach: '1 つ 置いてみて、矛盾したら その数は 入らない' },
-  { name: 'いりくんだ みず', teach: '辺が 多くて ヒントは わずか。ここまでの 技を ぜんぶ 使おう' },
+  { name: '一つだけ分からない', teach: '点に入る水と出る水は同じ。分からない辺が 1 本だけの点を探そう' },
+  { name: '1回ずつ', teach: '数は 1 回ずつ。使った数は消えるよ。組が 1 通りしかない点も見つけよう' },
+  { name: '組み合わせ', teach: '3 本以上分からない点は、和が合う組を全部並べて絞ろう' },
+  { name: 'ぜんたいでみる', teach: '入口の合計 ＝ 出口の合計。点ごとでは見えない関係を使おう' },
+  { name: 'ぜんたい ＋ 組み合わせ', teach: '全体の収支と和の組を行ったり来たり。何度も使うよ' },
+  { name: 'まとまりでみる', teach: '点をまとめて囲むと、境界を通る水の出入りも同じ' },
+  { name: 'かりおき', teach: '1 つ置いて見て、矛盾したらその数は入らない' },
+  { name: 'いりくんだ水', teach: '辺が多くてヒントはわずか。ここまでの技を全部使おう' },
 ];
 /** 各ワールドの 1 面目で 新しく 必要になる 技の段 */
 export const WORLD_TECH = [1, 2, 3, 4, 4, 5, 6, 6];
@@ -460,7 +460,7 @@ export type Hint =
 export function hintFor(P: Puz, val: ArrayLike<number>, sol: ArrayLike<number>, maxLevel: number, ucap = 5): Hint {
   const wrong: number[] = [];
   for (let i = 0; i < P.m; i++) if (val[i] && val[i] !== sol[i]) wrong.push(i);
-  if (wrong.length) return { kind: 'mistake', edges: wrong, text: 'ちがう 数が 入っている 辺が あるよ（赤い ところ）' };
+  if (wrong.length) return { kind: 'mistake', edges: wrong, text: '違う数が入っている辺があるよ（赤いところ）' };
   const st = newSt(P, val);
   if (placed(st) === P.m) return { kind: 'done' };
   let lvl = 0;
