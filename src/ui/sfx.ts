@@ -107,6 +107,80 @@ function tone(freq: number, dur: number, type: OscillatorType, vol: number, at =
   o.stop(t0 + dur + 0.03);
 }
 
+// ---- BGM（にゃんどくと 同じ Suno の曲を <audio> で ループ。効果音の 入切とは 別） ----
+/** BGM の音量（にゃんどくと 同じ。効果音の 下で、考えるのを 邪魔しない 小ささ） */
+const BGM_GAIN = 0.1;
+const bgmUrl = Object.values(
+  import.meta.glob('../assets/bgm/main.mp3', { eager: true, query: '?url', import: 'default' }) as Record<string, string>,
+)[0];
+let bgmOn = !forceMute && settings.bgm();
+let bgmEl: HTMLAudioElement | null = null;
+let retryArmed = false;
+let fadeTimer = 0;
+
+function bgmElement(): HTMLAudioElement | null {
+  if (!bgmUrl || typeof Audio === 'undefined') return null;
+  if (!bgmEl) {
+    bgmEl = new Audio(bgmUrl);
+    bgmEl.preload = 'auto';
+    bgmEl.loop = true;
+    bgmEl.volume = BGM_GAIN;
+  }
+  return bgmEl;
+}
+
+function startBgm(): void {
+  if (!bgmOn) return;
+  const el = bgmElement();
+  if (!el) return;
+  // 入りは 1.2 秒で ふわっと 上げる
+  window.clearInterval(fadeTimer);
+  el.volume = 0;
+  const t0 = performance.now();
+  fadeTimer = window.setInterval(() => {
+    const k = Math.min(1, (performance.now() - t0) / 1200);
+    el.volume = BGM_GAIN * k;
+    if (k >= 1) window.clearInterval(fadeTimer);
+  }, 50);
+  if (el.paused) void el.play().catch(() => armRetry());
+}
+
+function armRetry(): void {
+  if (retryArmed) return;
+  retryArmed = true;
+  const events = ['pointerdown', 'keydown'];
+  const go = (): void => {
+    for (const ev of events) window.removeEventListener(ev, go, true);
+    retryArmed = false;
+    window.setTimeout(startBgm, 0);
+  };
+  for (const ev of events) window.addEventListener(ev, go, true);
+}
+
+export const isBgmOn = (): boolean => bgmOn;
+export function setBgmOn(v: boolean): void {
+  bgmOn = v && !forceMute;
+  settings.setBgm(v);
+  if (bgmOn) startBgm();
+  else {
+    window.clearInterval(fadeTimer);
+    bgmEl?.pause();
+  }
+}
+
+if (typeof document !== 'undefined') {
+  // 開いた時点から 読み始め、最初の 操作で 流れ始める
+  if (bgmOn) {
+    bgmElement();
+    armRetry();
+  }
+  // 別の タブに 移ったら 止め、戻ったら 続きから
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) bgmEl?.pause();
+    else if (bgmOn && bgmEl && !retryArmed && bgmEl.currentTime > 0) void bgmEl.play().catch(() => armRetry());
+  });
+}
+
 const buzz = (ms: number | number[]): void => {
   try {
     navigator.vibrate?.(ms);

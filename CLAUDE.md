@@ -7,7 +7,7 @@
 - 面は `npm run levels`（README の固定コマンド。ワールド×スライスを並列 → combine）。設計図は `scripts/plan.ts`（`PER`=10 面/ワールド）、候補は `scripts/gen.ts`、選び方は `scripts/build-levels.ts` の `combine`（重み）。パラメータを変えたら `npm test`（audit）を必ず流す。
 - 盤は格子（部屋＝偶数マス、道＝部屋の間の 1 マス、入口・出口＝部屋の隣）。`gen.ts` が格子上の形を作る。辺は 7〜16、部屋は 3〜8（次数 3 以上）。px/py/ex は整数の格子点。
 - タッチ判定は純粋関数 `src/ui/touch.ts`、盤の座標は `src/ui/layout.ts`。測定は `scripts/touch-sim.ts`（純粋）と `scripts/touch-audit.mjs`（ブラウザ）。クリアは `scripts/touch-clear.mjs`。dev サーバーで測るときは、測定中に `src/` を編集しない・build/deploy を走らせない。
-- 保存キーの接頭辞は `nagare:`（現在 v2。面を作り直したら v を上げて古いキーを `KEY_SAVE_OLD` に足す）。公開は `npm run deploy`（gh-pages）。dev ポートは 5441。
+- BGM はにゃんどくと同じ曲（`src/assets/bgm/main.mp3`）を `src/ui/sfx.ts` が <audio> でループ（BGM_GAIN=0.1、`?mute` で無音、設定シートで入切、キー `nagare:bgm`）。保存キーの接頭辞は `nagare:`（現在 v2。面を作り直したら v を上げて古いキーを `KEY_SAVE_OLD` に足す）。公開は `npm run deploy`（gh-pages）。dev ポートは 5441。
 - 絵は nezumi-nukemichi と共通のネズミ・あな・チーズ（`public/art/*.webp`）。`src/ui/art.ts` は並べるだけ。アイコンは `npm run icons`（旧パイプ絵のまま。差し替えは backlog）。
 - 「式」「計算」の語は画面に出さない（「入る＝出る」「収支」「和の組」）。
 - pwa-polish を流すと manifest の maskable アイコンが重複する。流したあと、purpose の無い maskable の行を消す。
