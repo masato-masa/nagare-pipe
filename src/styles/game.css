@@ -445,6 +445,11 @@
 .pad-btn.used {
   opacity: 0.35;
 }
+/* まだ使っていない数は、道を選ばなくても いつも光らせる */
+.pad-btn.free {
+  border-color: #8f78d6;
+  box-shadow: 0 0 0 2px rgb(143 120 214 / 0.22), 0 0 12px rgb(143 120 214 / 0.5);
+}
 .pad-btn.on {
   background: #8f78d6;
   border-color: #7a62c6;

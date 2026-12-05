@@ -1,5 +1,5 @@
 import { getLevel, nextLevelId, worldIndexOf, ALL_LEVELS } from '../../levels.ts';
-import { LETTERS, TECH, errorsOf, hintFor, puzOf, valid, type Errs, type Hint } from '../../logic.ts';
+import { TECH, errorsOf, hintFor, puzOf, valid, type Errs, type Hint } from '../../logic.ts';
 import { BAD, FLOOR, FLOOR_EDGE, HINT, INK, SOIL, SOIL_EDGE, TRAIL, arrowHead, artUrl, pic, preloadArt } from '../art.ts';
 import { iconBack, iconGear, iconHelp, iconHint, iconReset, iconUndo } from '../icons.ts';
 import { openHelpSheet, openSettingsSheet } from '../sheets.ts';
@@ -159,25 +159,6 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
   })();
 
   // ---- 計算 ----
-  const edgeName = (e: number): string => {
-    const [a, b] = level.e[e]!;
-    return `${a < 0 ? 'あな' : LETTERS[a]}→${b < 0 ? 'チーズ' : LETTERS[b]}`;
-  };
-  const sumText = (list: number[]): string => {
-    if (!list.length) return '0';
-    const known = list.filter((e) => val[e]).reduce((a, e) => a + val[e]!, 0);
-    const unk = list.filter((e) => !val[e]).length;
-    const parts: string[] = [];
-    for (const e of list) parts.push(val[e] ? String(val[e]) : '？');
-    void known;
-    void unk;
-    return parts.join('＋');
-  };
-  const nodeLine = (v: number): string => {
-    const ins = P.nodeEdges[v]!.filter((e) => level.e[e]![1] === v);
-    const outs = P.nodeEdges[v]!.filter((e) => level.e[e]![0] === v);
-    return `${LETTERS[v]}：入る ${sumText(ins)} ＝ 出る ${sumText(outs)}`;
-  };
   const nodeDone = (v: number): boolean => P.nodeEdges[v]!.every((e) => val[e]);
   const filled = (): number => val.reduce((a, x) => a + (x ? 1 : 0), 0);
   const usedVals = (): Set<number> => new Set(Array.from(val).filter((x) => x));
@@ -256,7 +237,6 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
       const stroke = bad ? BAD : done ? '#5aa13a' : '#c58a2b';
       g += `<rect x="${f1(-cs * 0.47)}" y="${f1(-cs * 0.47)}" width="${f1(cs * 0.94)}" height="${f1(cs * 0.94)}" rx="${f1(cs * 0.2)}" fill="${fill}" stroke="${stroke}" stroke-width="${bad ? 3 : 2.2}" />`;
       g += `<g transform="translate(0 ${f1(cs * 0.05)})">${pic(done ? 'mouse-win' : 'mouse', cs * 0.7)}</g>`;
-      g += `<text x="${f1(-cs * 0.33)}" y="${f1(-cs * 0.22)}" text-anchor="middle" font-size="${f1(cs * 0.27)}" font-weight="800" fill="${bad ? BAD : INK}" stroke="#fff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">${LETTERS[v]}</text>`;
       out += `<g transform="translate(${f1(x)} ${f1(y)})" data-role="node" data-node="${v}">${g}</g>`;
     }
     gNode.innerHTML = out;
@@ -306,8 +286,9 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
       const v = Number(b.dataset.v);
       const on = e >= 0 && (noteMode ? ((notes[e]! >> v) & 1) === 1 : val[e] === v);
       b.classList.toggle('used', u.has(v) && !on);
+      b.classList.toggle('free', !u.has(v) && !on && !cleared);
       b.classList.toggle('on', on);
-      b.disabled = cleared || e < 0 || given[e] !== 0;
+      b.disabled = cleared || (e >= 0 && given[e] !== 0);
     });
     board.dataset.sel = String(sel);
     root.querySelector('.memo-btn')!.setAttribute('aria-pressed', String(noteMode));
@@ -341,23 +322,15 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
   };
 
   // ---- 表示 ----
-  const baseMsg = (): string => (sel >= 0 ? selMsg() : wi === 0 && filled() === given.filter((x) => x).length ? WORLD_TIP() : tipFor());
-  const WORLD_TIP = (): string => '道をタップして選び、下の数字でネズミの数を入れよう';
-  const tipFor = (): string => '道を選んで数を入れよう（入るネズミ ＝ 出るネズミ）';
-  const selMsg = (): string => {
-    const [a, b] = level.e[sel]!;
-    const ls: string[] = [];
-    if (a >= 0) ls.push(nodeLine(a));
-    if (b >= 0) ls.push(nodeLine(b));
-    return `${edgeName(sel)}\n${ls.join('\n')}`;
-  };
+  // 説明の文は出さない。出すのは、ヒントを押したときの 1 行だけ。
+  const baseMsg = (): string => '';
   const setMsg = (text: string, note = false, ms = 0): void => {
     window.clearTimeout(noteTimer);
     msgEl.textContent = text;
     msgEl.classList.toggle('note', note);
     if (ms) noteTimer = window.setTimeout(() => setMsg(baseMsg()), ms);
   };
-  const errMsg = (): string => 'ルールに合わないところがあるよ（赤いところ）';
+  const errMsg = (): string => '';
   const refresh = (): void => {
     errs = errorsOf(P, val);
     undoBtn.disabled = (undoStack.length === 0 && !stash) || cleared;
@@ -448,10 +421,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
   };
   const press = (v: number): void => {
     if (cleared) return;
-    if (sel < 0) {
-      setMsg('先に道をタップしてえらんでね', true, 2200);
-      return;
-    }
+    if (sel < 0) return;
     if (given[sel]) return;
     if (curHint) clearHint();
     snap();
@@ -606,21 +576,20 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
       setMsg(baseMsg());
     }, 14000);
   };
-  const nodeNames = (nodes: number[]): string => nodes.map((v) => LETTERS[v]).join('・');
   // 1 段目: 技の 名前と 見る 範囲（答えの 辺は 言わない）
   const lookText = (hh: Extract<Hint, { kind: 'move' }>): string => {
-    const nn = nodeNames(hh.nodes);
+    const nn = 'オレンジの部屋';
     switch (hh.level) {
       case 1:
-        return `部屋 ${nn}：分からない道は 1 本だけ`;
+        return `${nn}：分からない道は 1 本だけ`;
       case 2:
-        return hh.nodes.length ? `部屋 ${nn}：使った数は消える。2 本の組を考えよう` : '使った数を消して見よう';
+        return hh.nodes.length ? `${nn}：使った数は消える。2 本の組を考えよう` : '使った数を消して見よう';
       case 3:
-        return `部屋 ${nn}：入る ＝ 出るの組を並べよう`;
+        return `${nn}：入る ＝ 出るの組を並べよう`;
       case 4:
         return '入口の合計 ＝ 出口の合計を見よう';
       case 5:
-        return `部屋 ${nn} をまとめて 1 つの部屋と見よう`;
+        return `${nn}をまとめて 1 つの部屋と見よう`;
       case 6:
         return 'オレンジの道に仮に数を置いて矛盾を探そう';
       default:
@@ -634,7 +603,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
       hintsUsed++;
       sfx.hint();
       sel = curHint.edge;
-      setMsg(`${edgeName(curHint.edge)} は ${curHint.value}（${TECH[curHint.level]?.name || 'ヒント'}）。★ にひびくよ`, true);
+      setMsg(`オレンジの道は ${curHint.value}（${TECH[curHint.level]?.name || 'ヒント'}）。★ にひびくよ`, true);
       refresh();
       persist();
       armHint();
@@ -650,7 +619,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     else if (hh.level > 6) {
       hintStage = 2;
       hintsUsed++;
-      setMsg(`${edgeName(hh.edge)} は ${hh.value}。★ にひびくよ`, true);
+      setMsg(`オレンジの道は ${hh.value}。★ にひびくよ`, true);
     } else setMsg(`手筋「${hh.name}」― ${lookText(hh)}。もう一度で答え（★にひびく）`, true);
     drawNodes();
     drawTags();
