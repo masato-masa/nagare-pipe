@@ -2,31 +2,26 @@
 .home-screen {
   text-align: center;
 }
-.home-title {
-  margin-bottom: 6px;
-  font-size: 1.9rem;
-  letter-spacing: 0.05em;
+/* ホームの絵: ネズミが ゆっくり 上下に はずむ（にゃんどくの ねこと 同じ 動き） */
+.home-art-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  animation: home-bob 2.4s ease-in-out infinite;
 }
-.home-sub {
-  margin: 0 0 18px;
-  color: var(--muted);
-  font-size: 0.95rem;
-}
-.home-hero {
-  margin: 0 auto 14px;
-  width: min(64vw, 250px);
-  aspect-ratio: 1;
-  display: grid;
-  place-items: center;
-  filter: drop-shadow(0 4px 10px rgb(75 68 112 / 0.22));
-}
-@media (max-height: 600px) {
-  .home-hero {
-    width: min(44vw, 150px);
-    margin-bottom: 6px;
+@keyframes home-bob {
+  0%,
+  100% {
+    transform: translateY(0);
   }
-  .home-sub {
-    margin-bottom: 8px;
+  50% {
+    transform: translateY(-10px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-art-img {
+    animation: none;
   }
 }
 
@@ -56,66 +51,4 @@
 }
 .world-name {
   white-space: nowrap;
-}
-
-
-/* ホームの絵: あな → 道 → チーズ。ネズミが 道を 走る */
-.hero-art {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  border-radius: 17%;
-  background: #d9c3a0;
-  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.7);
-  overflow: hidden;
-}
-.hero-art img {
-  position: absolute;
-  display: block;
-  height: auto;
-}
-.hero-road {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 40%;
-  height: 24%;
-  background: #fff3d6;
-  border-top: 3px solid #d9b46a;
-  border-bottom: 3px solid #d9b46a;
-}
-.hero-hole {
-  left: 3%;
-  top: 33%;
-  width: 34%;
-}
-.hero-cheese {
-  right: 3%;
-  top: 33%;
-  width: 34%;
-}
-.hero-mouse {
-  left: 30%;
-  top: 33%;
-  width: 28%;
-  animation: hero-run 2.2s ease-in-out infinite;
-}
-@keyframes hero-run {
-  0% {
-    transform: translateX(-30%);
-    opacity: 0;
-  }
-  20%,
-  80% {
-    opacity: 1;
-  }
-  100% {
-    transform: translateX(70%);
-    opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .hero-mouse {
-    animation: none !important;
-  }
 }

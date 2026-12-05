@@ -1,4 +1,5 @@
-// 効果音は WebAudio で合成する（音声ファイルを持たない）。URL に ?mute を付けると鳴らさない。
+// 効果音は録音（にゃんどくと 同じ ElevenLabs の音。src/assets/sfx/<名前>.wav）を 鳴らし、
+// 読み込めて いない 音だけ WebAudio の 合成音で 代わりに 鳴らす。URL に ?mute を付けると鳴らさない。
 import { settings } from './storage.ts';
 
 let ctx: AudioContext | null = null;
@@ -26,6 +27,7 @@ function audio(): AudioContext | null {
       master = ctx.createGain();
       master.gain.value = 0.85;
       master.connect(comp).connect(ctx.destination);
+      loadSamples(ctx);
     }
     if (ctx.state === 'suspended') void ctx.resume();
     return ctx;
@@ -33,6 +35,46 @@ function audio(): AudioContext | null {
     return null;
   }
 }
+
+// ---- 録音 ----
+type SampleName = 'cross' | 'conflict' | 'win';
+const sampleUrls = import.meta.glob('../assets/sfx/*.wav', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const buffers = new Map<SampleName, AudioBuffer>();
+/** 録音は ピーク 0.9 に そろえて あるので、役割に あわせて 下げる（にゃんどくと 同じ） */
+const SAMPLE_GAIN: Record<SampleName, number> = { cross: 0.22, conflict: 0.3, win: 0.7 };
+function loadSamples(ac: AudioContext): void {
+  for (const [path, url] of Object.entries(sampleUrls)) {
+    const m = /\/(\w+)\.wav$/.exec(path);
+    if (!m) continue;
+    fetch(url)
+      .then((r) => r.arrayBuffer())
+      .then((d) => ac.decodeAudioData(d))
+      .then((buf) => buffers.set(m[1] as SampleName, buf))
+      .catch(() => {
+        /* 読めなければ 合成音の まま */
+      });
+  }
+}
+const lastAt = new Map<SampleName, number>();
+/** 録音を 鳴らす。rate は 再生速度（音の 高さ）。鳴らせたら true */
+function sample(name: SampleName, rate = 1, gainScale = 1): boolean {
+  const ac = audio();
+  if (!ac || !master) return false;
+  const buf = buffers.get(name);
+  if (!buf) return false;
+  const nowMs = performance.now();
+  if (nowMs - (lastAt.get(name) ?? -1e9) < 45) return true;
+  lastAt.set(name, nowMs);
+  const src = ac.createBufferSource();
+  src.buffer = buf;
+  src.playbackRate.value = rate;
+  const g = ac.createGain();
+  g.gain.value = SAMPLE_GAIN[name] * gainScale;
+  src.connect(g).connect(master);
+  src.start();
+  return true;
+}
+const semis = (n: number): number => Math.pow(2, n / 12);
 
 const last: Record<string, number> = {};
 const gate = (k: string, ms: number): boolean => {
@@ -82,6 +124,10 @@ export const sfx = {
   /** 数を 入れた（ぽちゃん。大きい 数ほど 低い 水音） */
   drop(v = 1): void {
     if (!gate('drop', 25)) return;
+    if (sample('cross', semis(((v - 1) % 6) * 1.5))) {
+      buzz(6);
+      return;
+    }
     const f = 760 * Math.pow(2, -(v % 12) / 18);
     tone(f, 0.12, 'sine', 0.085, 0, f * 0.55, 2600);
     tone(f * 1.5, 0.06, 'sine', 0.04, 0.03, f, 3000);
@@ -90,15 +136,21 @@ export const sfx = {
   /** 消した / メモ */
   erase(): void {
     if (!gate('erase', 30)) return;
+    if (sample('cross', semis(-3), 0.8)) return;
     tone(420, 0.07, 'sine', 0.045, 0, 300, 2400);
   },
   note(): void {
     if (!gate('note', 30)) return;
+    if (sample('cross', semis(-5), 0.9)) return;
     tone(980, 0.04, 'triangle', 0.03, 0, 900, 3000);
   },
   /** 矛盾が ふえた */
   wrong(): void {
     if (!gate('wrong', 250)) return;
+    if (sample('conflict')) {
+      buzz(14);
+      return;
+    }
     tone(170, 0.1, 'square', 0.025, 0, 120, 700);
     buzz(14);
   },
@@ -119,6 +171,10 @@ export const sfx = {
   },
   /** できあがり */
   clear(): void {
+    if (sample('win')) {
+      buzz([30, 40, 60]);
+      return;
+    }
     [0, 4, 7, 12, 16, 19, 24].forEach((s, i) => {
       const f = 523.25 * Math.pow(2, s / 12);
       tone(f, 0.5, 'triangle', 0.075, 0.05 + i * 0.09, 0, 3400);

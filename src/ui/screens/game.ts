@@ -11,7 +11,10 @@ import type { Deps } from '../types.ts';
 
 /** 画面の見出し用: 全ステージを通した番号（1 始まり） */
 const stageNo = (id: string): number => ALL_LEVELS.findIndex((l) => l.id === id) + 1;
-const stars = (n: number): string => [0, 1, 2].map((i) => `<span class="star${i < n ? ' on' : ''}">★</span>`).join('');
+const PAW = (fill: string): string =>
+  `<svg class="paw" viewBox="0 0 24 24" aria-hidden="true"><g fill="${fill}"><ellipse cx="7.6" cy="7.2" rx="2.2" ry="2.9"/><ellipse cx="16.4" cy="7.2" rx="2.2" ry="2.9"/><ellipse cx="3.6" cy="12.6" rx="2" ry="2.5"/><ellipse cx="20.4" cy="12.6" rx="2" ry="2.5"/><path d="M12 11.6 c3.5 0 6.2 2.7 6.2 5.5 c0 2.2 -1.8 3.3 -3.7 3.3 c-1 0 -1.8 -0.4 -2.5 -0.4 s-1.5 0.4 -2.5 0.4 c-1.9 0 -3.7 -1.1 -3.7 -3.3 c0 -2.8 2.7 -5.5 6.2 -5.5 Z"/></g></svg>`;
+const PAW_ON = PAW('#B07A86');
+const PAW_OFF = PAW('#E4DCD5');
 const reduced = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const SVGNS = 'http://www.w3.org/2000/svg';
 const f1 = (n: number): string => (Math.round(n * 10) / 10).toString();
@@ -26,6 +29,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
   const m = level.e.length;
   const P = puzOf(level);
   const wi = worldIndexOf(level.id);
+  const band = Math.min(5, Math.max(1, Math.ceil((stageNo(level.id) / ALL_LEVELS.length) * 5))); // 難易度 1〜5（100 面を 20 面ずつ）
   const next = nextLevelId(level.id);
   const noMotion = reduced();
   const given = level.giv.map((g, i) => (g ? level.sol[i]! : 0));
@@ -72,14 +76,14 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     <div class="app game-screen">
       <header class="header">
         <div class="header-row">
-          <div class="header-left"><button class="icon-btn back-btn" type="button" aria-label="戻る">${iconBack()}</button></div>
+          <div class="header-left"><button class="icon-btn back-btn" type="button" aria-label="ホームへ戻る">${iconBack()}</button></div>
           <h1 class="title">ステージ ${stageNo(level.id)}</h1>
           <div class="header-actions">
             <button class="icon-btn help-btn" type="button" aria-label="遊びかた">${iconHelp()}</button>
             <button class="icon-btn settings-btn" type="button" aria-label="設定">${iconGear()}</button>
           </div>
         </div>
-        <div class="status-bar"><span class="stat prog" aria-label="ネズミが通った道"></span></div>
+        <div class="status-bar"><span class="stat prog" aria-label="ネズミが通った道"></span><span class="stat" aria-label="難易度 ${band} / 5"><span class="stat-label">難易度</span><span class="difficulty"><span class="difficulty-paws">${[1, 2, 3, 4, 5].map((i) => (i <= band ? PAW_ON : PAW_OFF)).join('')}</span></span></span></div>
       </header>
       <div class="board-wrap"><div class="stage"><svg class="board" xmlns="${SVGNS}" role="img" aria-label="盤。道をタップして選び、下の数字でネズミの数を入れる"></svg></div></div>
       <p class="msg" aria-live="polite"></p>
@@ -95,16 +99,12 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
         <button class="tool hint-btn" type="button" aria-label="ヒント">${iconHint()}</button>
       </footer>
       <div class="overlay game-message" hidden>
-        <div class="sheet message-card">
-          <img class="message-valve" src="${artUrl('mouse-win')}" alt="" />
-          <p class="message-title">みんなゴール！</p>
-          <p class="message-stars"></p>
+        <div class="banner-card">
+          <div class="banner-cat"><img class="banner-cat-img" src="${artUrl('mouse-win')}" alt="" /></div>
+          <h2>クリア！</h2>
           <p class="message-sub"></p>
-          <div class="message-buttons">
-            <button class="sheet-btn next-btn" type="button">次へ</button>
-            <button class="sheet-btn quiet again-btn" type="button">もう一度</button>
-            <button class="sheet-btn quiet select-btn" type="button">ステージへ</button>
-          </div>
+          <button class="sheet-btn next-btn" type="button">次へ</button>
+          <button class="sheet-link home-btn2" type="button">ホームへ</button>
         </div>
       </div>
     </div>`;
@@ -295,7 +295,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     padEl.classList.toggle('memo', noteMode);
   };
   const drawProg = (): void => {
-    progEl.innerHTML = `<span class="stat-label">ネズミが通った道</span><b class="stat-num">${filled()}</b><span class="stat-label">/ ${m}</span>`;
+    progEl.innerHTML = `<img class="stat-cat" alt="" draggable="false" src="${artUrl('mouse')}"><span class="stat-num stat-now">${filled()}</span><span class="stat-slash">/</span><span class="stat-num stat-total">${m}</span>`;
   };
   const redraw = (): void => {
     drawPipes();
@@ -362,7 +362,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     window.clearTimeout(noteTimer);
     sel = -1;
     setMsg('');
-    const stn = deps.store.record(level.id, hintsUsed);
+    deps.store.record(level.id, hintsUsed);
     refresh();
     board.classList.add('solved');
     root.classList.add('is-cleared');
@@ -386,8 +386,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     srEl.textContent = 'みんなゴールしたよ';
     overlayTimer = window.setTimeout(() => {
       if (disposed) return;
-      q('.message-stars').innerHTML = stars(stn);
-      q('.message-sub').textContent = hintsUsed ? `答えを見たヒント ${hintsUsed} 回` : '答えを見たヒントなし';
+      q('.message-sub').textContent = `ステージ ${stageNo(level.id)} 突破${hintsUsed ? ` · ヒント ${hintsUsed} 回` : ''}`;
       q('.game-message').hidden = false;
     }, noMotion ? 300 : 1500 + Math.max(...depth) * 120);
   };
@@ -671,8 +670,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     else if (el.closest('.retry-btn')) retry();
     else if (el.closest('.hint-btn')) doHint();
     else if (el.closest('.next-btn') && next) deps.go({ screen: 'play', levelId: next });
-    else if (el.closest('.again-btn')) deps.go({ screen: 'play', levelId: level.id });
-    else if (el.closest('.select-btn')) deps.go({ screen: 'select' });
+    else if (el.closest('.home-btn2')) deps.go({ screen: 'home' });
   };
   const onKey = (ev: KeyboardEvent): void => {
     if (document.querySelector('.overlay:not([hidden]):not(.game-message)') || ev.ctrlKey || ev.metaKey) return;

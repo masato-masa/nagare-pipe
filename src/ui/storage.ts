@@ -1,11 +1,11 @@
 import { ALL_LEVELS } from '../levels.ts';
 
 
-// 他のゲームと被らない接頭辞（nagare:）。クリア・★は面の番号（1-1〜8-5）に付く。
+// 他のゲームと被らない接頭辞（nagare:）。クリア・★は面の番号（1-1〜10-10）に付く。
 // 途中のようす（KEY_SAVE）は 辺ごとの 数（s、カンマ区切り。0 = まだ）・メモ（n、辺ごとの 候補ビット）・答えを 見た ヒントの数（h）。面を作り直したら v を上げて捨てる。
-const KEY = 'nagare:v1';
-const KEY_SAVE = 'nagare:save:v1';
-const KEY_SAVE_OLD: string[] = []; // 面を 作り直したら v を 上げて ここへ 古い キーを 足す（★・クリアは KEY のまま 引きつぐ）
+const KEY = 'nagare:v2';
+const KEY_SAVE = 'nagare:save:v2';
+const KEY_SAVE_OLD: string[] = ['nagare:v1', 'nagare:save:v1']; // 面を 作り直したら v を 上げて ここへ 古い キーを 足す（★・クリアは KEY のまま 引きつぐ）
 export const starsOf = (hints: number): 1 | 2 | 3 => (hints === 0 ? 3 : hints <= 2 ? 2 : 1);
 type Rec = { stars: 1 | 2 | 3 };
 /** 途中のようす。s = 辺の 数、n = メモ、h = 答えまで 見た ヒントの数 */

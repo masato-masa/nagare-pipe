@@ -1,13 +1,13 @@
-// 面を 作って src/levels.json に 書く。  npm run levels   （引数なし: 8 ワールドの 候補を 並列に 作る → combine）
-//   node --experimental-strip-types scripts/build-levels.ts <1-8>   そのワールドの 候補プール → scripts/lv-w<n>.tmp.json（並列で 走らせて よい）
-//   node --experimental-strip-types scripts/build-levels.ts combine  40 面を 通して えらぶ → src/levels.json
+// 面を 作って src/levels.json に 書く。  npm run levels   （引数なし: 10 ワールドの 候補を 並列に 作る → combine）
+//   node --experimental-strip-types scripts/build-levels.ts <ワールド.スライス 例 5.2>   そのワールドの 候補プール → scripts/lv-w<n>.tmp.json（並列で 走らせて よい）
+//   node --experimental-strip-types scripts/build-levels.ts combine  100 面を 通して えらぶ → src/levels.json
 // 面の 番号（ワールド）→ 種 → 同じ 候補。環境変数は 読まない（同じ コマンドで 同じ 面）。
 // 候補は 技の 段で 解ける ことが 確かめて ある（= 解は ひとつ）。audit の 実装 B（全探索）でも 確かめる。
 import { readFileSync, writeFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { LETTERS, WORLD_TEXT, needLevel, puzOf, solveAll, type LevelDef } from '../src/logic.ts';
 import { hash2, mulberry32 } from '../src/rng.ts';
-import { PLAN } from './plan.ts';
+import { PER, PLAN } from './plan.ts';
 import { hardOf } from './hard.ts';
 import { canon } from './canon.ts';
 import { genGraph, makeCand, why, type Cand } from './gen.ts';
@@ -15,7 +15,7 @@ import { genGraph, makeCand, why, type Cand } from './gen.ts';
 void LETTERS;
 const SEED = 20261203;
 const ODDS_W = 6; // 前の 面より でたらめ成功率が 下がる 分の 重み
-const H_W = 2.2; // 難しさの 目標（世界ごとの 分位）との ずれ（log）
+const H_W = 3; // 難しさの 目標（世界ごとの 分位）との ずれ（log）
 const CH_W = 3; // 連鎖が 短い 分（1 − 連鎖/あきの辺）
 const HI_W = 2.5; // ヒントが 多い 分
 const GROW = 1.12; // 同じ ワールドの 中で 前の 面より これだけ 難しく（重み）
@@ -65,10 +65,10 @@ function pool(w: number, slice: number): PC[] {
 }
 
 function combine(): void {
-  const pools: PC[][] = [1, 2, 3, 4, 5, 6, 7, 8].map((w) => Array.from({ length: PLAN[w - 1]!.slices }, (_, s) => JSON.parse(readFileSync(here(`./lv-w${w}.${s + 1}.tmp.json`), 'utf8')) as PC[]).flat());
+  const pools: PC[][] = PLAN.map((_, i) => i + 1).map((w) => Array.from({ length: PLAN[w - 1]!.slices }, (_, s) => JSON.parse(readFileSync(here(`./lv-w${w}.${s + 1}.tmp.json`), 'utf8')) as PC[]).flat());
   for (const p of pools) for (const c of p) c.hard = hardOf({ ...c.def, id: '1-1' }); // 重みを 変えても 古い 値を 使わない
   // 同じ ワールドの 中では 同じ 形を 1 つだけ（連鎖が 長い・ヒントが 少ない ほうを 残す）
-  for (let w = 0; w < 8; w++) {
+  for (let w = 0; w < PLAN.length; w++) {
     const best = new Map<string, PC>();
     for (const c of pools[w]!) {
       const b = best.get(c.canon);
@@ -77,12 +77,24 @@ function combine(): void {
     pools[w] = [...best.values()];
   }
   const q = (a: number[], f: number): number => a.slice().sort((x, y) => x - y)[Math.min(a.length - 1, Math.max(0, Math.floor(f * a.length)))]!;
-  const lv: PC[][] = pools.flatMap((p) => [0, 1, 2, 3, 4].map(() => p));
-  const hardT = (t: number): number => q(pools[Math.floor(t / 5)]!.map((c) => c.hard), 0.12 + 0.19 * (t % 5));
+  const lv: PC[][] = pools.flatMap((p) => Array.from({ length: PER }, () => p));
+  // 難しさの 目標: ワールドごとの 候補の 分位（下 6% → 上 94%）を 通しで つなぎ、前の ワールドの おわりより 下げない（逆転を 作らない）
+  const tgt: number[] = [];
+  {
+    let prev = 0;
+    for (let w = 0; w < PLAN.length; w++) {
+      const hs = pools[w]!.map((c) => c.hard);
+      const lo = Math.max(q(hs, 0.06), prev);
+      const hi = Math.max(q(hs, 0.9), lo * 1.06);
+      for (let j = 0; j < PER; j++) tgt.push(lo * Math.pow(hi / lo, j / (PER - 1)));
+      prev = hi;
+    }
+  }
+  const hardT = (t: number): number => tgt[t]!;
   const unary = (t: number, c: PC): number => {
     const u = c.def.giv.filter((g) => !g).length;
-    const pl = PLAN[Math.floor(t / 5)]!;
-    const mT = pl.m[0] + ((pl.m[1] - pl.m[0]) * (t % 5)) / 4;
+    const pl = PLAN[Math.floor(t / PER)]!;
+    const mT = pl.m[0] + ((pl.m[1] - pl.m[0]) * (t % PER)) / (PER - 1);
     return M_W * Math.abs(c.def.e.length - mT) + H_W * Math.abs(Math.log(Math.max(0.5, c.hard) / Math.max(0.5, hardT(t)))) + CH_W * (1 - Math.min(1, c.chain / u)) + HI_W * (c.hints / c.def.e.length);
   };
   const trans = (t: number, a: PC, b: PC): number => {
@@ -90,17 +102,19 @@ function combine(): void {
     if (a === b) c += 1e6;
     if (a.def.n === b.def.n) c += SAME_N;
     c += 12 * Math.max(0, Math.log(a.hard / b.hard));
+    c += 300 * Math.max(0, Math.log(a.hard / b.hard) - 0.06); // 6% を こえて 下がる 逆転は ほぼ 許さない（audit は 15% まで）
     c += 8 * Math.max(0, Math.log(b.hard / a.hard) - Math.log(STEEP));
-    if (t % 5 > 0) c += 1.5 * Math.abs(Math.log(b.hard / (a.hard * GROW)));
+    if (t % PER > 0) c += 1.5 * Math.abs(Math.log(b.hard / (a.hard * GROW)));
     return c;
   };
+  const NL = PLAN.length * PER;
   const bad = new Set<PC>();
   const forb = new Set<string>(); // 同じ ワールドで 同じ 候補を 2 度 使った とき、あとの 面では 使わない
   const used = new Set<string>();
   const dp = (): PC[] => {
     const best: number[][] = [];
     const from: number[][] = [];
-    for (let t = 0; t < 40; t++) {
+    for (let t = 0; t < NL; t++) {
       best.push([]);
       from.push([]);
       lv[t]!.forEach((c, i) => {
@@ -124,9 +138,9 @@ function combine(): void {
         from[t]![i] = bi;
       });
     }
-    let bi = best[39]!.indexOf(Math.min(...best[39]!));
+    let bi = best[NL - 1]!.indexOf(Math.min(...best[NL - 1]!));
     const out: PC[] = [];
-    for (let t = 39; t >= 0; t--) {
+    for (let t = NL - 1; t >= 0; t--) {
       out[t] = lv[t]![bi]!;
       bi = from[t]![bi]!;
     }
@@ -139,15 +153,15 @@ function combine(): void {
     const seenS = new Map<string, number>();
     let again = false;
     pick.forEach((c, t) => {
-      const w0 = Math.floor(t / 5);
-      const first = pick.findIndex((x, k) => x === c && Math.floor(k / 5) === w0);
+      const w0 = Math.floor(t / PER);
+      const first = pick.findIndex((x, k) => x === c && Math.floor(k / PER) === w0);
       if (first !== t) {
         forb.add(`${t}:${lv[t]!.indexOf(c)}`);
         again = true;
       }
     });
     pick.forEach((c, t) => {
-      const w0 = Math.floor(t / 5);
+      const w0 = Math.floor(t / PER);
       const prev = seenS.get(c.canon);
       if (prev !== undefined && prev !== w0) {
         bad.add(c);
@@ -159,12 +173,14 @@ function combine(): void {
     if (round % 20 === 0) console.log("round", round, "bad", bad.size);
     pick = dp();
   }
-  const out = [0, 1, 2, 3, 4, 5, 6, 7].map((w) => ({
+  // 同じ ワールドの 10 面は 難しさの 順に ならべる（えらんだ 顔ぶれは そのまま）
+  for (let w = 0; w < PLAN.length; w++) pick.splice(w * PER, PER, ...pick.slice(w * PER, w * PER + PER).sort((a, b) => Math.log(a.hard) + 0.04 * a.odds - (Math.log(b.hard) + 0.04 * b.odds)));
+  const out = PLAN.map((_, w) => ({
     name: WORLD_TEXT[w]!.name,
-    levels: pick.slice(w * 5, w * 5 + 5).map((c, j) => ({ ...c.def, id: `${w + 1}-${j + 1}` })),
+    levels: pick.slice(w * PER, w * PER + PER).map((c, j) => ({ ...c.def, id: `${w + 1}-${j + 1}` })),
   }));
   for (const [t, c] of pick.entries()) {
-    const d = out[Math.floor(t / 5)]!.levels[t % 5]! as LevelDef;
+    const d = out[Math.floor(t / PER)]!.levels[t % PER]! as LevelDef;
     const sols = solveAll(puzOf(d), d.giv.map((g, i) => (g ? d.sol[i]! : 0)), 2);
     if (sols.length !== 1 || sols[0]!.join() !== d.sol.join()) throw new Error(`${d.id} 解が ${sols.length} 個`);
     console.log(`${d.id} n=${d.n} m=${d.e.length} ヒント=${c.hints} 技=${d.use} 難=${c.hard.toFixed(1)} 連鎖=${c.chain} でたらめ=${c.odds.toFixed(1)} 使=${c.used.slice(1).join('/')}`);
@@ -176,7 +192,7 @@ function combine(): void {
 
 const jobs = PLAN.flatMap((p, w) => Array.from({ length: p.slices }, (_, s) => `${w + 1}.${s + 1}`));
 if (arg === 'combine') combine();
-else if (/^[1-8]\.\d$/.test(arg)) {
+else if (/^\d+\.\d$/.test(arg)) {
   const [w, s] = arg.split('.').map(Number) as [number, number];
   writeFileSync(here(`./lv-w${w}.${s}.tmp.json`), JSON.stringify(pool(w - 1, s - 1)));
 } else {

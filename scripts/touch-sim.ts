@@ -92,7 +92,7 @@ for (const id of (process.env.IDS ?? '2-1,5-3,8-5').split(','))
       const x = runEdge(mode, sigma, lv);
       console.log(`辺を えらぶ | ${id} | ${lv.e.length} | ${sigma} | ${mode} | ${f(x.ok)} | ${f(x.wrong)} | ${f(x.none)}`);
     }
-for (const m of [7, 11, 14])
+for (const m of [7, 11, 16])
   for (const sigma of [5, 7])
     for (const mode of ['naive', 'new']) {
       const x = runPad(mode, sigma, m);

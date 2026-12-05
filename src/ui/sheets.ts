@@ -22,11 +22,24 @@ function openSheet(body: string, wire?: (root: HTMLElement, close: () => void) =
   wire?.(overlay, close);
 }
 
+const HELP_RULES = [
+  '道にネズミの数を入れます。矢印の向きにネズミが走ります。',
+  'どの部屋でも、入ってくる数の合計と出ていく数の合計は同じです。',
+  '数は 1 から道の数まで、1 回ずつ使います。',
+  '最初から入っている数（青いふだ）がヒントです。',
+];
+const HELP_CONTROLS = [
+  '道のふだをタップして選び、下の数字をタップします。同じ数字をもう一度タップすると消えます。',
+  'メモを押すと、数字ボタンで候補を小さく書けます。',
+];
+
 export function openHelpSheet(_wi = 0): void {
   openSheet(
-    `<h2 class="sheet-title">遊び方</h2>
-     <ul class="help-list" style="list-style:none;padding-left:0"><li>道にネズミの数を入れます。どの部屋でも入る数と出る数が同じで、数は1から道の数まで1回ずつ使います。</li></ul>
-     <button class="sheet-btn sheet-close" type="button">閉じる</button>`,
+    `<h2 class="sheet-title">遊びかた</h2>
+     <ul class="help-list">${HELP_RULES.map((r) => `<li>${r}</li>`).join('')}</ul>
+     <h3 class="sheet-subtitle">操作</h3>
+     <ul class="help-list">${HELP_CONTROLS.map((r) => `<li>${r}</li>`).join('')}</ul>
+     <button class="sheet-btn sheet-close" type="button">とじる</button>`,
   );
 }
 
@@ -37,7 +50,7 @@ export function openSettingsSheet(): void {
        <span>効果音</span>
        <button class="switch mute-toggle" type="button" role="switch" aria-checked="${isOn()}" aria-label="効果音の入切"></button>
      </div>
-     <button class="sheet-btn sheet-close" type="button">閉じる</button>`,
+     <button class="sheet-btn sheet-close" type="button">とじる</button>`,
     (root) => {
       const t = root.querySelector<HTMLButtonElement>('.mute-toggle')!;
       t.addEventListener('click', () => {
@@ -56,7 +69,7 @@ export function openDevSheet(store: Progress, refresh: () => void): void {
      <button class="sheet-row unlock-all" type="button">全ステージ開放</button>
      <button class="sheet-row danger clear-all" type="button">記録を全部消す</button>
      <p class="dev-status"></p>
-     <button class="sheet-link sheet-close" type="button">閉じる</button>`,
+     <button class="sheet-link sheet-close" type="button">とじる</button>`,
     (root) => {
       const status = root.querySelector<HTMLElement>('.dev-status')!;
       root.querySelector('.unlock-all')!.addEventListener('click', () => {

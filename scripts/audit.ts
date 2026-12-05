@@ -5,6 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { WORLD_TECH, errorsOf, hintFor, needLevel, newSt, profile, puzOf, randomLog10, solveAll, solveWith, valid, type LevelDef } from '../src/logic.ts';
 import { mulberry32 } from '../src/rng.ts';
+import { PER, PLAN } from './plan.ts';
 import { brute } from './brute.ts';
 import { canon } from './canon.ts';
 import { hardOf } from './hard.ts';
@@ -16,7 +17,9 @@ const ok = (cond: boolean, msg: string): void => {
 };
 const giv0 = (d: LevelDef): number[] => d.giv.map((g, i) => (g ? d.sol[i]! : 0));
 
-ok(worlds.length === 8 && worlds.every((w) => w.levels.length === 5), '8 ワールド × 5 面');
+const NW = PLAN.length;
+const NL = NW * PER;
+ok(worlds.length === NW && worlds.every((w) => w.levels.length === PER), `${NW} ワールド × ${PER} 面`);
 
 // ---- 形（平面・次数）----
 type Pt = [number, number];
@@ -34,7 +37,7 @@ for (const [wi, w] of worlds.entries()) {
     ok(d.id === id, `${id} の id`);
     const m = d.e.length;
     const P = puzOf(d);
-    ok(d.n >= 3 && d.n <= 7 && m >= 7 && m <= 14, `${id} 点 ${d.n}・辺 ${m} が 範囲外`);
+    ok(d.n >= 3 && d.n <= 8 && m >= 7 && m <= 16, `${id} 点 ${d.n}・辺 ${m} が 範囲外`);
     // 平面（辺と 入口・出口の 線が 交差しない）
     const seg: [Pt, Pt][] = d.e.map(([a, b], i) => [a >= 0 ? [d.px[a]!, d.py[a]!] : d.ex[i]!, b >= 0 ? [d.px[b]!, d.py[b]!] : d.ex[i]!]);
     for (let i = 0; i < m; i++) for (let j = i + 1; j < m; j++) ok(!crosses(seg[i]![0], seg[i]![1], seg[j]![0], seg[j]![1]), `${id} 辺 ${i} と ${j} が 交差`);
@@ -81,7 +84,7 @@ for (const [wi, w] of worlds.entries()) {
     // 必要な 技の 段
     const L = needLevel(P, g);
     ok(L === d.use, `${id} 必要な 技の 段 ${L} ≠ ${d.use}`);
-    ok(L >= 1 && L <= WORLD_TECH[wi]! + (wi === 7 ? 0 : 0) && (wi === 7 ? L >= 5 : L === WORLD_TECH[wi]), `${id} 技の 段 ${L} が ワールドに あわない`);
+    ok(L >= 1 && L <= WORLD_TECH[wi]! + 0 && (wi >= 7 ? L >= 5 : L === WORLD_TECH[wi]), `${id} 技の 段 ${L} が ワールドに あわない`);
     if (L > 1) ok(!solveWith(P, newSt(P, g), L - 1).ok, `${id} 1 つ 下の 段で 解けて しまう`);
     const pr = profile(P, g, L);
     ok(pr.ok, `${id} profile が 解けない`);
@@ -101,7 +104,7 @@ for (const [wi, w] of worlds.entries()) {
 let hintRuns = 0;
 for (const d of all) {
   const P = puzOf(d);
-  const rnd = mulberry32(Number(d.id.replace('-', '')) * 7919);
+  const rnd = mulberry32(Number(d.id.replace('-', '0')) * 7919);
   for (let r = 0; r < 12; r++) {
     const val = new Int8Array(P.m);
     for (let i = 0; i < P.m; i++) val[i] = d.giv[i] || (r > 0 && rnd() < 0.15 * (r % 4) && !!d.sol[i]) ? d.sol[i]! : 0;
@@ -138,7 +141,7 @@ for (const d of all) {
 // ---- まちがい検出 ----
 for (const d of all) {
   const P = puzOf(d);
-  const rnd = mulberry32(Number(d.id.replace('-', '')) * 31 + 5);
+  const rnd = mulberry32(Number(d.id.replace('-', '0')) * 31 + 5);
   // 正解の 一部だけの 状態で 赤が 出ない
   for (let r = 0; r < 60; r++) {
     const val = Int8Array.from(d.sol, (x) => (rnd() < 0.5 ? x : 0));
@@ -167,8 +170,8 @@ const avg = (a: number[]): number => a.reduce((x, y) => x + y, 0) / Math.max(1, 
 console.log('\n## ワールドごと（5 面）');
 console.log('W | 必要な技(段) | 辺 | 点 | ヒント | でたらめ 一様 | でたらめ 順列 | 難しさ | 連鎖 | 連鎖/あき | 技の回数 1/2/3/4/5/6');
 const W: { hard: number; odds: number; use: number }[] = [];
-for (let wi = 0; wi < 8; wi++) {
-  const r = rows.slice(wi * 5, wi * 5 + 5);
+for (let wi = 0; wi < NW; wi++) {
+  const r = rows.slice(wi * PER, wi * PER + PER);
   const usedSum = [1, 2, 3, 4, 5, 6].map((l) => avg(r.map((x) => x.used[l]!)).toFixed(1)).join('/');
   W.push({ hard: avg(r.map((x) => x.hard)), odds: avg(r.map((x) => x.odds)), use: avg(r.map((x) => x.use)) });
   console.log(`${wi + 1} | ${r.map((x) => x.use).join('')} | ${avg(r.map((x) => x.m)).toFixed(1)} | ${avg(r.map((x) => x.n)).toFixed(1)} | ${avg(r.map((x) => x.hints)).toFixed(1)} | ${avg(r.map((x) => x.odds)).toFixed(2)} | ${avg(r.map((x) => x.oddsPerm)).toFixed(2)} | ${W[wi]!.hard.toFixed(1)} | ${avg(r.map((x) => x.chain)).toFixed(1)} | ${avg(r.map((x) => x.chainRatio)).toFixed(2)} | ${usedSum}`);
@@ -177,17 +180,26 @@ console.log('\n面ごと: 面 | 辺 | 点 | ヒント | 技 | 難しさ | でた
 for (const r of rows) console.log(`${r.id} | ${r.m} | ${r.n} | ${r.hints} | ${r.use} | ${r.hard.toFixed(1)} | ${r.odds.toFixed(2)} | ${r.chain}`);
 
 // ---- 単調（ワールド平均）と 上がり幅（面ごと）----
-for (let wi = 1; wi < 8; wi++) {
+for (let wi = 1; wi < NW; wi++) {
   ok(W[wi]!.hard > W[wi - 1]!.hard, `難しさの ワールド平均が 上がらない（W${wi} → W${wi + 1}）`);
   ok(W[wi]!.odds >= W[wi - 1]!.odds - 1e-9, `でたらめ成功率の ワールド平均が 下がる（W${wi} → W${wi + 1}）`);
   ok(W[wi]!.use >= W[wi - 1]!.use - 1e-9, `必要な 技の 段の ワールド平均が 下がる（W${wi} → W${wi + 1}）`);
 }
-for (let t = 1; t < 40; t++) {
+for (let t = 1; t < NL; t++) {
   const a = rows[t - 1]!;
   const b = rows[t]!;
-  ok(b.hard <= a.hard * (t % 5 === 0 ? 4.2 : 1.9) + 1, `${b.id} 難しさが 急に 上がる（${a.hard.toFixed(1)} → ${b.hard.toFixed(1)}）`);
+  ok(b.hard <= a.hard * (t % PER === 0 ? 4.2 : 1.9) + 1, `${b.id} 難しさが 急に 上がる（${a.hard.toFixed(1)} → ${b.hard.toFixed(1)}）`);
   ok(b.hard >= a.hard * 0.85 - 0.5, `${b.id} 難しさが 前の 面より 下がる（${a.hard.toFixed(1)} → ${b.hard.toFixed(1)}）`);
   ok(b.odds >= a.odds - 2.5 && b.odds <= a.odds + 4, `${b.id} でたらめ成功率の 上がり幅（${a.odds.toFixed(1)} → ${b.odds.toFixed(1)}）`);
+}
+
+// 通しで 見て、これまでの 最高から 8% を こえて 下がらない（逆転を 作らない）
+{
+  let top = 0;
+  for (const r of rows) {
+    top = Math.max(top, r.hard);
+    ok(r.hard >= top * 0.92 - 0.5, `${r.id} 難しさが これまでの 最高（${top.toFixed(1)}）から 下がりすぎ（${r.hard.toFixed(1)}）`);
+  }
 }
 
 console.log(`\nヒント完走 ${hintRuns} 回。`);

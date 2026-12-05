@@ -29,16 +29,3 @@ export function arrowHead(x: number, y: number, ang: number, size: number, color
   const a = (ang * 180) / Math.PI;
   return `<path d="M${-size} ${-size * 0.7} L0 0 L${-size} ${size * 0.7} Z" transform="translate(${f(x)} ${f(y)}) rotate(${f(a)})" fill="${color}" stroke="#fff" stroke-width="1.2" stroke-linejoin="round" paint-order="stroke" />`;
 }
-
-/** ホームの 絵: あなから ネズミが 出て、道を 走って、チーズへ */
-export function heroHtml(): string {
-  const u = (n: string): string => artUrl(n);
-  return (
-    `<div class="hero-art" aria-hidden="true">` +
-    `<div class="hero-road"></div>` +
-    `<img class="hero-hole" src="${u('hole')}" alt="" />` +
-    `<img class="hero-mouse" src="${u('mouse')}" alt="" />` +
-    `<img class="hero-cheese" src="${u('cheese')}" alt="" />` +
-    `</div>`
-  );
-}

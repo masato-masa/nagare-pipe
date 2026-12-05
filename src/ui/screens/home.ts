@@ -1,7 +1,10 @@
-import { heroHtml } from '../art.ts';
+import { artUrl } from '../art.ts';
+import { ALL_LEVELS } from '../../levels.ts';
 import { iconGear } from '../icons.ts';
 import { openDevSheet, openSettingsSheet } from '../sheets.ts';
 import type { Deps } from '../types.ts';
+
+const stageNo = (id: string): number => ALL_LEVELS.findIndex((l) => l.id === id) + 1;
 
 export function renderHome(root: HTMLElement, deps: Deps): () => void {
   const { store } = deps;
@@ -13,10 +16,10 @@ export function renderHome(root: HTMLElement, deps: Deps): () => void {
           <button class="icon-btn settings-btn" type="button" aria-label="設定">${iconGear()}</button>
         </div>
         <div class="home">
-          <div class="home-hero">${heroHtml()}</div>
+          <div class="home-art"><img class="home-art-img" src="${artUrl('mouse')}" alt="" /></div>
           <h1 class="home-title">ねずみのながれ</h1>
           <div class="home-buttons">
-            <button class="home-btn primary resume-btn" type="button">${total > 0 ? '続きから' : '始める'}</button>
+            <button class="home-btn primary resume-btn" type="button">${total > 0 ? `続きから<span class="home-btn-sub">ステージ ${stageNo(store.firstUncleared())}</span>` : '始める'}</button>
             <button class="home-btn select-btn" type="button">ステージを選ぶ</button>
           </div>
         </div>
