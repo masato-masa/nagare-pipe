@@ -1,5 +1,5 @@
 {
-  "name": "ながれのパイプ",
+  "name": "ねずみのながれ",
   "short_name": "ながれ",
   "start_url": "/nagare-pipe/",
   "scope": "/nagare-pipe/",
@@ -26,7 +26,7 @@
     }
   ],
   "id": "/nagare-pipe/",
-  "description": "点に入る水と出る水が同じになるよう、パイプに数を入れる推理パズル。技が順に登場。全 40 面。",
+  "description": "部屋に入るネズミと出るネズミが同じ数になるよう、道に数を入れる推理パズル。技が順に登場。全 40 面。",
   "lang": "ja",
   "categories": [
     "games",

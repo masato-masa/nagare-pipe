@@ -1,5 +1,4 @@
 // 遊びかた・設定・開発者メニュー。素の DOM で、開くときに作って body に足し、閉じるときに外す。
-import { demoSvg, pieceSvg } from './art.ts';
 import { isOn, setOn } from './sfx.ts';
 import type { Progress } from './storage.ts';
 
@@ -23,15 +22,10 @@ function openSheet(body: string, wire?: (root: HTMLElement, close: () => void) =
   wire?.(overlay, close);
 }
 
-export function openHelpSheet(wi = 0): void {
-  const cell = (svg: string, name: string, how: string): string => `<div class="lg-cell"><span class="lg-pic">${svg}</span><span class="lg-name">${name}</span><span class="lg-how">${how}</span></div>`;
-  const items = [cell(pieceSvg('node'), '点', '入る＝出る'), cell(pieceSvg('pipe'), 'パイプ', 'タップで選ぶ'), cell(pieceSvg('water'), '水量', '数を入れる')];
-  if (wi >= 1) items.push(cell(pieceSvg('note'), 'メモ', '候補を小さく'));
-  if (wi >= 0) items.push(cell(pieceSvg('hint'), 'ヒント', '2 だんかい'));
-  const cols = items.length > 3 ? 3 : items.length;
+export function openHelpSheet(_wi = 0): void {
   openSheet(
     `<h2 class="sheet-title">遊び方</h2>
-     <ul class="help-list" style="list-style:none;padding-left:0"><li>パイプに水量を入れます。どの点でも入る水と出る水が同じで、数は1からパイプの数まで1回ずつ使います。</li></ul>
+     <ul class="help-list" style="list-style:none;padding-left:0"><li>道にネズミの数を入れます。どの部屋でも入る数と出る数が同じで、数は1から道の数まで1回ずつ使います。</li></ul>
      <button class="sheet-btn sheet-close" type="button">閉じる</button>`,
   );
 }

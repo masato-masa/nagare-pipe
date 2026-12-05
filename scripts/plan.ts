@@ -13,13 +13,13 @@ export interface Plan {
 }
 const exactly = (L: number) => (c: Cand): boolean => c.def.use === L;
 export const PLAN: Plan[] = [
-  { n: [3, 4], m: [6, 8], layers: [2, 3], cap: 1, need: exactly(1), K: 150, tries: 20000, slices: 1 },
-  { n: [3, 5], m: [7, 10], layers: [2, 4], cap: 2, need: exactly(2), K: 150, tries: 20000, slices: 1 },
-  { n: [3, 5], m: [8, 11], layers: [2, 4], cap: 3, need: exactly(3), K: 150, tries: 30000, slices: 1 },
-  { n: [4, 6], m: [8, 11], layers: [2, 4], cap: 4, need: exactly(4), K: 150, tries: 30000, slices: 1 },
+  { n: [3, 4], m: [7, 9], layers: [2, 3], cap: 1, need: exactly(1), K: 150, tries: 20000, slices: 1 },
+  { n: [3, 5], m: [8, 10], layers: [2, 4], cap: 2, need: exactly(2), K: 150, tries: 20000, slices: 1 },
+  { n: [3, 5], m: [9, 11], layers: [2, 4], cap: 3, need: exactly(3), K: 150, tries: 30000, slices: 1 },
+  { n: [4, 6], m: [9, 12], layers: [2, 4], cap: 4, need: exactly(4), K: 150, tries: 30000, slices: 1 },
   // W5: 全体の 収支を 2 回以上 + 和の組・消去も 使う（1 回きりの W4 と 区別）
-  { n: [4, 6], m: [9, 12], layers: [3, 4], cap: 4, need: (c) => c.def.use === 4 && c.used[4]! >= 2 && c.used[2]! + c.used[3]! >= 1, K: 150, tries: 60000, slices: 2 },
-  { n: [5, 7], m: [10, 12], layers: [3, 4], cap: 5, need: exactly(5), K: 150, tries: 40000, slices: 2 },
-  { n: [5, 8], m: [11, 13], layers: [3, 4], cap: 6, need: exactly(6), K: 120, tries: 40000, slices: 2 },
-  { n: [5, 7], m: [13, 14], layers: [3, 4], cap: 6, need: (c) => c.def.use >= 5, K: 100, tries: 40000, slices: 4 },
+  { n: [4, 6], m: [10, 13], layers: [3, 4], cap: 4, need: (c) => c.def.use === 4 && c.used[4]! >= 2 && c.used[2]! + c.used[3]! >= 1, K: 150, tries: 60000, slices: 2 },
+  { n: [5, 7], m: [11, 13], layers: [3, 4], cap: 5, need: exactly(5), K: 150, tries: 40000, slices: 2 },
+  { n: [5, 7], m: [12, 14], layers: [3, 4], cap: 6, need: exactly(6), K: 120, tries: 40000, slices: 2 },
+  { n: [5, 7], m: [13, 14], layers: [3, 4], cap: 6, need: (c) => c.def.use >= 6, K: 100, tries: 40000, slices: 4 },
 ];

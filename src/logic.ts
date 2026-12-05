@@ -1,4 +1,4 @@
-// ながれのパイプの論理。点と向きのある辺（パイプ）、辺に 1〜m を 1 回ずつ。各点で 入る合計 ＝ 出る合計。
+// ねずみのながれの論理。部屋と向きのある辺（道）、辺に 1〜m を 1 回ずつ。各点で 入る合計 ＝ 出る合計。
 // 実装 A: 技の段階化ソルバー（点ごとの収支 → 1回ずつの消去 → 和の組の列挙 → 全体の収支 → まとまりの収支 → 仮置き）＋ 深さ優先。
 // 独立の検算（実装 B）は scripts/audit.ts（全順列に近い全探索）。
 
@@ -16,7 +16,7 @@ export interface LevelDef {
 
 export const TECH = [
   { name: '', short: '' },
-  { name: '点ごとの収支', short: '点ごと' },
+  { name: '部屋ごとの収支', short: '部屋ごと' },
   { name: '1回ずつの消去', short: '1回ずつ' },
   { name: '和の組の列挙', short: '和の組' },
   { name: '全体の収支', short: '全体' },
@@ -24,14 +24,14 @@ export const TECH = [
   { name: '仮置き', short: '仮置き' },
 ];
 export const WORLD_TEXT = [
-  { name: '一つだけ分からない', teach: '点に入る水と出る水は同じ。分からない辺が 1 本だけの点を探そう' },
-  { name: '1回ずつ', teach: '数は 1 回ずつ。使った数は消えるよ。組が 1 通りしかない点も見つけよう' },
-  { name: '組み合わせ', teach: '3 本以上分からない点は、和が合う組を全部並べて絞ろう' },
-  { name: 'ぜんたいでみる', teach: '入口の合計 ＝ 出口の合計。点ごとでは見えない関係を使おう' },
+  { name: '一つだけ分からない', teach: '部屋に入るネズミと出るネズミは同じ数。分からない道が 1 本だけの部屋を探そう' },
+  { name: '1回ずつ', teach: '数は 1 回ずつ。使った数は消えるよ。組が 1 通りしかない部屋も見つけよう' },
+  { name: '組み合わせ', teach: '3 本以上分からない部屋は、和が合う組を全部並べて絞ろう' },
+  { name: 'ぜんたいでみる', teach: '入口の合計 ＝ 出口の合計。部屋ごとでは見えない関係を使おう' },
   { name: 'ぜんたい ＋ 組み合わせ', teach: '全体の収支と和の組を行ったり来たり。何度も使うよ' },
-  { name: 'まとまりでみる', teach: '点をまとめて囲むと、境界を通る水の出入りも同じ' },
+  { name: 'まとまりでみる', teach: '部屋をまとめて囲むと、境界を通るネズミの出入りも同じ' },
   { name: 'かりおき', teach: '1 つ置いて見て、矛盾したらその数は入らない' },
-  { name: 'いりくんだ水', teach: '辺が多くてヒントはわずか。ここまでの技を全部使おう' },
+  { name: 'いりくんだ道', teach: '道が多くてヒントはわずか。ここまでの技を全部使おう' },
 ];
 /** 各ワールドの 1 面目で 新しく 必要になる 技の段 */
 export const WORLD_TECH = [1, 2, 3, 4, 4, 5, 6, 6];
@@ -460,7 +460,7 @@ export type Hint =
 export function hintFor(P: Puz, val: ArrayLike<number>, sol: ArrayLike<number>, maxLevel: number, ucap = 5): Hint {
   const wrong: number[] = [];
   for (let i = 0; i < P.m; i++) if (val[i] && val[i] !== sol[i]) wrong.push(i);
-  if (wrong.length) return { kind: 'mistake', edges: wrong, text: '違う数が入っている辺があるよ（赤いところ）' };
+  if (wrong.length) return { kind: 'mistake', edges: wrong, text: '違う数が入っている道があるよ（赤いところ）' };
   const st = newSt(P, val);
   if (placed(st) === P.m) return { kind: 'done' };
   let lvl = 0;

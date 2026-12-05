@@ -34,7 +34,7 @@ for (const [wi, w] of worlds.entries()) {
     ok(d.id === id, `${id} の id`);
     const m = d.e.length;
     const P = puzOf(d);
-    ok(d.n >= 3 && d.n <= 8 && m >= 6 && m <= 14, `${id} 点 ${d.n}・辺 ${m} が 範囲外`);
+    ok(d.n >= 3 && d.n <= 7 && m >= 7 && m <= 14, `${id} 点 ${d.n}・辺 ${m} が 範囲外`);
     // 平面（辺と 入口・出口の 線が 交差しない）
     const seg: [Pt, Pt][] = d.e.map(([a, b], i) => [a >= 0 ? [d.px[a]!, d.py[a]!] : d.ex[i]!, b >= 0 ? [d.px[b]!, d.py[b]!] : d.ex[i]!]);
     for (let i = 0; i < m; i++) for (let j = i + 1; j < m; j++) ok(!crosses(seg[i]![0], seg[i]![1], seg[j]![0], seg[j]![1]), `${id} 辺 ${i} と ${j} が 交差`);
@@ -46,7 +46,30 @@ for (const [wi, w] of worlds.entries()) {
     }
     const keys = d.e.filter(([a, b]) => a >= 0 && b >= 0).map(([a, b]) => `${a},${b}`);
     ok(new Set(keys).size === keys.length, `${id} 同じ 向きの 辺が 重なる`);
-    ok(d.e.every(([a, b]) => a < b || a < 0 || b < 0), `${id} 前向きの 辺（層の 順）でない`);
+    // 格子: 部屋は 整数の 格子点、道は となりあう 点の あいだ、入口・出口は 部屋の となりの あき 点
+    const spots = new Set<string>(d.px.map((x, i) => `${x},${d.py[i]}`));
+    ok(spots.size === d.n && [...d.px, ...d.py].every((x) => Number.isInteger(x) && x >= 0), `${id} 部屋が 格子点に ない`);
+    d.e.forEach(([a, b], i) => {
+      if (a >= 0 && b >= 0) ok(Math.abs(d.px[a]! - d.px[b]!) + Math.abs(d.py[a]! - d.py[b]!) === 1, `${id} 辺 ${i} が となりあって いない`);
+      else {
+        const v = a >= 0 ? a : b;
+        ok(Math.abs(d.px[v]! - d.ex[i]![0]) + Math.abs(d.py[v]! - d.ex[i]![1]) === 1 && !spots.has(`${d.ex[i]![0]},${d.ex[i]![1]}`), `${id} 入口・出口 ${i} の 場所`);
+        spots.add(`t${d.ex[i]![0]},${d.ex[i]![1]}`);
+      }
+    });
+    // 向きの ある 閉じた 道が ない（流れが 入口から 出口へ 進む）
+    {
+      const indeg = new Array<number>(d.n).fill(0);
+      for (const [a, b] of d.e) if (a >= 0 && b >= 0) indeg[b]!++;
+      const q2 = indeg.map((x, v) => (x === 0 ? v : -1)).filter((v) => v >= 0);
+      let seen = 0;
+      while (q2.length) {
+        const v = q2.pop()!;
+        seen++;
+        for (const [a, b] of d.e) if (a === v && b >= 0 && --indeg[b]! === 0) q2.push(b);
+      }
+      ok(seen === d.n, `${id} 道が ぐるぐる 回る`);
+    }
     ok(valid(P, d.sol), `${id} 正解が ルールを 満たさない`);
     ok([...d.sol].sort((x, y) => x - y).join() === Array.from({ length: m }, (_, i) => i + 1).join(), `${id} 正解が 1〜m の 順列でない`);
     // 唯一解: 実装 A と 実装 B

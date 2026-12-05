@@ -39,7 +39,7 @@
   flex: none;
   position: relative;
   border-radius: 16px;
-  background: #eaf1f8;
+  background: #d9c3a0;
   box-shadow: 0 2px 10px rgb(75 90 130 / 0.18);
   transition: box-shadow 0.4s;
 }
@@ -56,15 +56,7 @@
 .stage:has(.board.solved) {
   box-shadow: 0 0 0 3px #f3c55a, 0 4px 18px rgb(243 197 90 / 0.55);
 }
-/* 水の パイプ: 水色の 発光（盤全体で 1 回の フィルタ）。クリアで 強くなる */
-.l-water {
-  filter: drop-shadow(0 0 2.5px rgb(110 198 240 / 0.85));
-  transition: filter 0.5s;
-}
-.board.solved .l-water {
-  filter: drop-shadow(0 0 5px rgb(110 198 240 / 1));
-}
-/* 水が 入口から 出口へ のびる（金具の まんなかの 水を 左から 右へ あらわす） */
+/* ネズミの 通った あとが 道の はじまりから おわりへ のびる */
 .wfill.grow {
   animation: wgrow 0.5s var(--gd, 0s) ease-out both;
 }

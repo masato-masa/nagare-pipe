@@ -1,10 +1,10 @@
 import { getLevel, nextLevelId, worldIndexOf, ALL_LEVELS } from '../../levels.ts';
 import { LETTERS, TECH, errorsOf, hintFor, puzOf, valid, type Errs, type Hint } from '../../logic.ts';
-import { BAD, HINT, INK, WATER_DEEP, arrowHead, artUrl, dropHtml, drainHtml, faucetHtml, jointHtml, pipeHtml, plaqueHtml, preloadArt } from '../art.ts';
+import { BAD, FLOOR, FLOOR_EDGE, HINT, INK, SOIL, SOIL_EDGE, TRAIL, arrowHead, artUrl, pic, preloadArt } from '../art.ts';
 import { iconBack, iconGear, iconHelp, iconHint, iconReset, iconUndo } from '../icons.ts';
 import { openHelpSheet, openSettingsSheet } from '../sheets.ts';
 import { sfx } from '../sfx.ts';
-import { TAG_W, computeLayout, type Layout, type Seg } from '../layout.ts';
+import { computeLayout, type Layout, type Seg } from '../layout.ts';
 import { Tap, pickButton, pickEdge, tuneNow, type Geo, type Rect } from '../touch.ts';
 import type { Deps } from '../types.ts';
 
@@ -79,9 +79,9 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
             <button class="icon-btn settings-btn" type="button" aria-label="設定">${iconGear()}</button>
           </div>
         </div>
-        <div class="status-bar"><span class="stat prog" aria-label="水が通った辺"></span></div>
+        <div class="status-bar"><span class="stat prog" aria-label="ネズミが通った道"></span></div>
       </header>
-      <div class="board-wrap"><div class="stage"><svg class="board" xmlns="${SVGNS}" role="img" aria-label="盤。パイプをタップして選び、下の数字で水量を入れる"></svg></div></div>
+      <div class="board-wrap"><div class="stage"><svg class="board" xmlns="${SVGNS}" role="img" aria-label="盤。道をタップして選び、下の数字でネズミの数を入れる"></svg></div></div>
       <p class="msg" aria-live="polite"></p>
       <p class="sr-only" aria-live="polite"></p>
       <div class="pad" style="grid-template-columns:repeat(${cols}, minmax(0, 1fr))" role="group" aria-label="数字">
@@ -96,8 +96,8 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
       </footer>
       <div class="overlay game-message" hidden>
         <div class="sheet message-card">
-          <img class="message-valve" src="${artUrl('valve')}" alt="" />
-          <p class="message-title">全部流れた！</p>
+          <img class="message-valve" src="${artUrl('mouse-win')}" alt="" />
+          <p class="message-title">みんなゴール！</p>
           <p class="message-stars"></p>
           <p class="message-sub"></p>
           <div class="message-buttons">
@@ -161,7 +161,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
   // ---- 計算 ----
   const edgeName = (e: number): string => {
     const [a, b] = level.e[e]!;
-    return `${a < 0 ? '入口' : LETTERS[a]}→${b < 0 ? '出口' : LETTERS[b]}`;
+    return `${a < 0 ? 'あな' : LETTERS[a]}→${b < 0 ? 'チーズ' : LETTERS[b]}`;
   };
   const sumText = (list: number[]): string => {
     if (!list.length) return '0';
@@ -185,66 +185,78 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
   // ---- 描く ----
   const hintNodes = (): Set<number> => (curHint && curHint.kind === 'move' ? new Set(curHint.nodes) : new Set());
   const hintEdges = (): Set<number> => (curHint && curHint.kind === 'move' ? new Set(curHint.edges) : curHint && curHint.kind === 'mistake' ? new Set(curHint.edges) : new Set());
-  // 管の 太さ（金具の 高さ）。点の 半径に 比例（320 幅で 約 20px）
-  const pipeT = (): number => nr * 1.5;
+  const rad2deg = (r: number): number => (r * 180) / Math.PI;
   const drawPipes = (): void => {
     gPipe.replaceChildren();
     gWater.replaceChildren();
     gEnd.replaceChildren();
     gArrow.replaceChildren();
-    const T = pipeT();
-    let pipes = '';
-    let waters = '';
+    const cs = L.cs;
+    const used = new Set<string>();
+    for (let v = 0; v < level.n; v++) used.add(`${2 * level.px[v]!},${2 * level.py[v]!}`);
+    level.e.forEach((ed, i) => {
+      used.add(segs[i]!.cell.join(','));
+      if (ed[0] < 0 || ed[1] < 0) used.add(`${2 * level.ex[i]![0]},${2 * level.ex[i]![1]}`);
+    });
+    let bg = '';
+    for (let r = 0; r < L.rows; r++)
+      for (let c = 0; c < L.cols; c++) {
+        if (used.has(`${c},${r}`)) continue;
+        const [x, y] = L.cellXY(c, r);
+        bg += `<rect x="${f1(x + 1)}" y="${f1(y + 1)}" width="${f1(cs - 2)}" height="${f1(cs - 2)}" rx="${f1(cs * 0.14)}" fill="${SOIL}" stroke="${SOIL_EDGE}" stroke-width="1" />`;
+      }
+    let roads = '';
+    let trails = '';
     let ends = '';
     let arrows = '';
+    const bh = cs * 0.62;
     level.e.forEach((ed, i) => {
       const s = segs[i]!;
       const bad = errs.edges.has(i);
       const ux = Math.cos(s.ang);
       const uy = Math.sin(s.ang);
-      // 管は 点の 中心から 中心まで（点の ジョイントが 上から かぶさる）
-      const a0: [number, number] = ed[0] >= 0 ? [s.a[0] - ux * nr, s.a[1] - uy * nr] : s.a;
-      const b0: [number, number] = ed[1] >= 0 ? [s.b[0] + ux * nr, s.b[1] + uy * nr] : s.b;
-      const len = Math.hypot(b0[0] - a0[0], b0[1] - a0[1]);
-      const flip = ux < 0; // 金具の 反射が 下に ならない よう、左向きは 180 度 回して 描く
-      const deg = ((s.ang + (flip ? Math.PI : 0)) * 180) / Math.PI;
-      const tf = `translate(${f1((a0[0] + b0[0]) / 2)} ${f1((a0[1] + b0[1]) / 2)}) rotate(${f1(deg)})`;
+      const tf = `translate(${f1(s.mid[0])} ${f1(s.mid[1])}) rotate(${f1(rad2deg(s.ang))})`;
       let under = '';
-      if (sel === i) under += `<rect x="${f1(-len / 2 - 4)}" y="${f1(-T / 2 - 5)}" width="${f1(len + 8)}" height="${f1(T + 10)}" rx="${f1(T / 2 + 5)}" fill="#9179d1" fill-opacity="0.42" />`;
-      if (bad) under += `<rect x="${f1(-len / 2 - 3)}" y="${f1(-T / 2 - 4)}" width="${f1(len + 6)}" height="${f1(T + 8)}" rx="${f1(T / 2 + 4)}" fill="${BAD}" fill-opacity="0.42" />`;
-      pipes += `<g transform="${tf}">${under}${pipeHtml(len, T, false)}</g>`;
+      if (sel === i) under += `<rect x="${f1(-cs / 2)}" y="${f1(-bh / 2 - 4)}" width="${f1(cs)}" height="${f1(bh + 8)}" rx="5" fill="#9179d1" fill-opacity="0.5" />`;
+      if (bad) under += `<rect x="${f1(-cs / 2)}" y="${f1(-bh / 2 - 3)}" width="${f1(cs)}" height="${f1(bh + 6)}" rx="4" fill="${BAD}" fill-opacity="0.5" />`;
+      roads += `<g transform="${tf}">${under}<rect x="${f1(-cs / 2 - 0.5)}" y="${f1(-bh / 2)}" width="${f1(cs + 1)}" height="${f1(bh)}" fill="${FLOOR}" /><path d="M${f1(-cs / 2 - 0.5)} ${f1(-bh / 2)} H${f1(cs / 2 + 0.5)} M${f1(-cs / 2 - 0.5)} ${f1(bh / 2)} H${f1(cs / 2 + 0.5)}" stroke="${FLOOR_EDGE}" stroke-width="2" /></g>`;
       if (val[i]) {
         const grow = fresh.has(i);
-        const cls = grow ? `wfill grow${flip ? ' rev' : ''}` : 'wfill';
         const style = grow ? ` style="--gd:${((depth[i] ?? 0) * 0.12).toFixed(2)}s"` : '';
-        let body = `<g class="${cls}"${style}>${pipeHtml(len, T, true)}</g>`;
-        if (bad) body += `<rect x="${f1(-len / 2)}" y="${f1(-T / 2)}" width="${f1(len)}" height="${f1(T)}" rx="${f1(T / 2)}" fill="${BAD}" fill-opacity="0.3" />`;
-        else if (!grow && !noMotion) body += `<g class="bead" style="--len:${f1(len)};--dir:${flip ? -1 : 1};animation-delay:${((i * 0.37) % 2.4).toFixed(2)}s">${dropHtml(T * 0.34)}</g>`;
-        waters += `<g transform="${tf}">${body}</g>`;
+        trails += `<g transform="${tf}"><g class="${grow ? 'wfill grow' : 'wfill'}"${style}><rect x="${f1(-cs / 2 - 0.5)}" y="${f1(-bh * 0.3)}" width="${f1(cs + 1)}" height="${f1(bh * 0.6)}" fill="${bad ? BAD : TRAIL}" fill-opacity="${bad ? 0.5 : 0.85}" /></g></g>`;
       }
-      if (ed[0] < 0) ends += `<g transform="translate(${f1(s.a[0])} ${f1(s.a[1])})">${faucetHtml(nr * 2.2)}</g>`;
-      if (ed[1] < 0) ends += `<g transform="translate(${f1(s.b[0])} ${f1(s.b[1])})">${drainHtml(nr * 2.2)}</g>`;
-      // 矢じり（点に 入る 手前）。出口は 排水口が 向きを 示す
-      if (ed[1] >= 0) arrows += arrowHead(s.b[0] - ux * 3, s.b[1] - uy * 3, s.ang, 9, val[i] ? '#1b6aa3' : '#7a5412');
+      // 向きの 矢じり（道の マスの おわりがわ）
+      arrows += arrowHead(s.mid[0] + ux * cs * 0.47, s.mid[1] + uy * cs * 0.47, s.ang, cs * 0.17, val[i] ? '#b2400f' : '#c9701f');
+      if (ed[0] < 0) {
+        const [x, y] = L.toPx(level.ex[i]!);
+        ends += `<g transform="translate(${f1(x)} ${f1(y)})"><rect x="${f1(-cs * 0.47)}" y="${f1(-cs * 0.47)}" width="${f1(cs * 0.94)}" height="${f1(cs * 0.94)}" rx="${f1(cs * 0.16)}" fill="${FLOOR}" stroke="${FLOOR_EDGE}" stroke-width="2" />${pic('hole', cs * 0.92)}</g>`;
+      }
+      if (ed[1] < 0) {
+        const [x, y] = L.toPx(level.ex[i]!);
+        ends += `<g transform="translate(${f1(x)} ${f1(y)})"><rect x="${f1(-cs * 0.47)}" y="${f1(-cs * 0.47)}" width="${f1(cs * 0.94)}" height="${f1(cs * 0.94)}" rx="${f1(cs * 0.16)}" fill="${FLOOR}" stroke="${FLOOR_EDGE}" stroke-width="2" />${pic('cheese', cs * 0.8)}</g>`;
+      }
     });
-    gPipe.innerHTML = pipes;
-    gWater.innerHTML = waters;
+    gPipe.innerHTML = bg + roads;
+    gWater.innerHTML = trails;
     gEnd.innerHTML = ends;
     gArrow.innerHTML = arrows;
   };
   const drawNodes = (): void => {
     gNode.replaceChildren();
     const hn = hintNodes();
+    const cs = L.cs;
     let out = '';
     for (let v = 0; v < level.n; v++) {
       const [x, y] = toPx(pts[v]!);
       const bad = errs.nodes.has(v);
       const done = nodeDone(v) && !bad;
       let g = '';
-      if (hn.has(v)) g += `<circle r="${f1(nr + 9)}" fill="${HINT}" fill-opacity="0.16" stroke="${HINT}" stroke-width="2.6" stroke-dasharray="5 4" class="hint-ring" />`;
-      if (bad) g += `<circle r="${f1(nr * 1.45)}" fill="${BAD}" fill-opacity="0.38" stroke="${BAD}" stroke-width="2.4" />`;
-      g += jointHtml(nr * 2.25, done);
-      g += `<text y="${f1(nr * 0.34)}" text-anchor="middle" font-size="${f1(nr * 0.95)}" font-weight="800" fill="${bad ? BAD : INK}" stroke="#fff" stroke-width="3.2" stroke-linejoin="round" paint-order="stroke">${LETTERS[v]}</text>`;
+      if (hn.has(v)) g += `<rect x="${f1(-cs * 0.58)}" y="${f1(-cs * 0.58)}" width="${f1(cs * 1.16)}" height="${f1(cs * 1.16)}" rx="${f1(cs * 0.26)}" fill="${HINT}" fill-opacity="0.16" stroke="${HINT}" stroke-width="2.6" stroke-dasharray="5 4" class="hint-ring" />`;
+      const fill = bad ? '#ffd4d4' : done ? '#d6f0c2' : '#ffe2a3';
+      const stroke = bad ? BAD : done ? '#5aa13a' : '#c58a2b';
+      g += `<rect x="${f1(-cs * 0.47)}" y="${f1(-cs * 0.47)}" width="${f1(cs * 0.94)}" height="${f1(cs * 0.94)}" rx="${f1(cs * 0.2)}" fill="${fill}" stroke="${stroke}" stroke-width="${bad ? 3 : 2.2}" />`;
+      g += `<g transform="translate(0 ${f1(cs * 0.05)})">${pic(done ? 'mouse-win' : 'mouse', cs * 0.7)}</g>`;
+      g += `<text x="${f1(-cs * 0.33)}" y="${f1(-cs * 0.22)}" text-anchor="middle" font-size="${f1(cs * 0.27)}" font-weight="800" fill="${bad ? BAD : INK}" stroke="#fff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">${LETTERS[v]}</text>`;
       out += `<g transform="translate(${f1(x)} ${f1(y)})" data-role="node" data-node="${v}">${g}</g>`;
     }
     gNode.innerHTML = out;
@@ -253,38 +265,36 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     gTag.replaceChildren();
     gHint.replaceChildren();
     const he = hintEdges();
+    const cs = L.cs;
     let out = '';
     level.e.forEach((_ed, i) => {
       const s = segs[i]!;
       const bad = errs.edges.has(i);
       const locked = given[i] !== 0;
       const isHintTarget = curHint && curHint.kind === 'move' && hintStage === 2 && curHint.edge === i;
-      const isMistake = curHint && curHint.kind === 'mistake' && curHint.edges.includes(i);
-      // ふだの まわりの わく（なにも なければ 透明。touch-audit が rect の 中心を 狙う）
-      const ring = bad || isMistake ? BAD : sel === i ? '#7a62c6' : isHintTarget || he.has(i) ? HINT : locked ? WATER_DEEP : '';
-      const sw = sel === i || isHintTarget || he.has(i) || bad ? 3 : 2.4;
+      const ring = bad || (curHint && curHint.kind === 'mistake' && curHint.edges.includes(i)) ? BAD : sel === i ? '#7a62c6' : isHintTarget || he.has(i) ? HINT : locked ? '#2f7fb5' : '#b58a3c';
+      const sw = sel === i || isHintTarget || he.has(i) || bad ? 3 : locked ? 2.2 : 1.4;
       const nts = notes[i]!;
       const nl: number[] = [];
       for (let v = 1; v <= m; v++) if ((nts >> v) & 1) nl.push(v);
+      let w = Math.max(20, cs * 0.52);
+      let h = Math.max(18, cs * 0.46);
       let g = '';
-      let w = TAG_W + 4;
-      let h = 21.5;
+      let body = '';
       if (!val[i] && nl.length && !isHintTarget) {
-        const per = 4;
+        const per = 3;
         const rows = Math.ceil(nl.length / per);
-        w = 40;
-        h = Math.max(h, rows * 9.5 + 10);
-        g += plaqueHtml(w, h);
-        for (let r = 0; r < rows; r++) g += `<text y="${f1(-h / 2 + 12 + r * 9.5)}" text-anchor="middle" font-size="8.5" font-weight="800" fill="${INK}">${nl.slice(r * per, r * per + per).join(' ')}</text>`;
+        w = Math.max(w, cs * 0.86);
+        h = Math.max(h, rows * 9 + 6);
+        for (let r = 0; r < rows; r++) body += `<text y="${f1(-h / 2 + 10 + r * 9)}" text-anchor="middle" font-size="8.5" font-weight="800" fill="${INK}">${nl.slice(r * per, r * per + per).join(' ')}</text>`;
       } else {
-        g += plaqueHtml(w, h);
         const shown = isHintTarget && curHint && curHint.kind === 'move' ? curHint.value : val[i];
         const fill = !shown ? '#6d5442' : bad ? '#a3141f' : isHintTarget ? '#8a3f00' : locked ? '#0f3a5c' : INK;
-        const fs = shown && shown > 9 ? 14 : 16;
-        g += `<text y="5.6" text-anchor="middle" font-size="${fs}" font-weight="800" fill="${fill}"${shown ? ' stroke="#fff" stroke-opacity="0.35" stroke-width="2" paint-order="stroke"' : ''}>${shown ? shown : '？'}</text>`;
+        const fs = shown && shown > 9 ? 13 : 16;
+        body += `<text y="5.4" text-anchor="middle" font-size="${fs}" font-weight="800" fill="${fill}">${shown ? shown : '？'}</text>`;
       }
-      const glow = sel === i ? `<rect x="${-w / 2 - 3}" y="${f1(-h / 2 - 3)}" width="${w + 6}" height="${f1(h + 6)}" rx="8" fill="none" stroke="#9179d1" stroke-opacity="0.45" stroke-width="3" />` : '';
-      g += `${glow}<rect x="${-w / 2}" y="${f1(-h / 2)}" width="${w}" height="${f1(h)}" rx="5" fill="none" ${ring ? `stroke="${ring}" stroke-width="${sw}"` : 'stroke="none"'} />`;
+      const bg = locked ? '#d4ebfa' : val[i] ? '#fffdf6' : '#f4e6c4';
+      g += `<rect x="${f1(-w / 2)}" y="${f1(-h / 2)}" width="${f1(w)}" height="${f1(h)}" rx="5" fill="${bg}" stroke="${ring}" stroke-width="${sw}" />${body}`;
       out += `<g transform="translate(${f1(s.mid[0])} ${f1(s.mid[1])})" data-role="tag" data-edge="${i}" data-val="${val[i] || 0}">${g}</g>`;
     });
     gTag.innerHTML = out;
@@ -304,7 +314,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     padEl.classList.toggle('memo', noteMode);
   };
   const drawProg = (): void => {
-    progEl.innerHTML = `<span class="stat-label">水が通った辺</span><b class="stat-num">${filled()}</b><span class="stat-label">/ ${m}</span>`;
+    progEl.innerHTML = `<span class="stat-label">ネズミが通った道</span><b class="stat-num">${filled()}</b><span class="stat-label">/ ${m}</span>`;
   };
   const redraw = (): void => {
     drawPipes();
@@ -326,14 +336,14 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     board.setAttribute('width', String(W));
     board.setAttribute('height', String(H));
     board.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    board.dataset.sc = String(Math.round(L.sc));
+    board.dataset.sc = String(Math.round(L.cs));
     redraw();
   };
 
   // ---- 表示 ----
   const baseMsg = (): string => (sel >= 0 ? selMsg() : wi === 0 && filled() === given.filter((x) => x).length ? WORLD_TIP() : tipFor());
-  const WORLD_TIP = (): string => 'パイプ（辺）をタップして選び、下の数字で水量を入れよう';
-  const tipFor = (): string => 'パイプを選んで数を入れよう（入る水 ＝ 出る水）';
+  const WORLD_TIP = (): string => '道をタップして選び、下の数字でネズミの数を入れよう';
+  const tipFor = (): string => '道を選んで数を入れよう（入るネズミ ＝ 出るネズミ）';
   const selMsg = (): string => {
     const [a, b] = level.e[sel]!;
     const ls: string[] = [];
@@ -392,15 +402,15 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
         const sp = document.createElement('img');
         sp.className = 'rise';
         sp.alt = '';
-        sp.src = artUrl('drop');
+        sp.src = artUrl('mouse-win');
         sp.style.left = `${6 + Math.random() * 88}%`;
         sp.style.animationDelay = `${0.25 + Math.random() * 0.9}s`;
-        sp.style.width = `${12 + Math.random() * 8}px`;
+        sp.style.width = `${22 + Math.random() * 12}px`;
         stage.appendChild(sp);
       }
     }
     later(() => sfx.clear(), noMotion ? 0 : Math.max(...depth) * 120 + 350);
-    srEl.textContent = '全部流れたよ';
+    srEl.textContent = 'みんなゴールしたよ';
     overlayTimer = window.setTimeout(() => {
       if (disposed) return;
       q('.message-stars').innerHTML = stars(stn);
@@ -439,7 +449,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
   const press = (v: number): void => {
     if (cleared) return;
     if (sel < 0) {
-      setMsg('先にパイプをタップしてえらんでね', true, 2200);
+      setMsg('先に道をタップしてえらんでね', true, 2200);
       return;
     }
     if (given[sel]) return;
@@ -602,19 +612,19 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     const nn = nodeNames(hh.nodes);
     switch (hh.level) {
       case 1:
-        return `点 ${nn}：分からない辺は 1 本だけ`;
+        return `部屋 ${nn}：分からない道は 1 本だけ`;
       case 2:
-        return hh.nodes.length ? `点 ${nn}：使った数は消える。2 本の組を考えよう` : '使った数を消して見よう';
+        return hh.nodes.length ? `部屋 ${nn}：使った数は消える。2 本の組を考えよう` : '使った数を消して見よう';
       case 3:
-        return `点 ${nn}：入る ＝ 出るの組を並べよう`;
+        return `部屋 ${nn}：入る ＝ 出るの組を並べよう`;
       case 4:
         return '入口の合計 ＝ 出口の合計を見よう';
       case 5:
-        return `点 ${nn} をまとめて 1 つの点と見よう`;
+        return `部屋 ${nn} をまとめて 1 つの部屋と見よう`;
       case 6:
-        return 'オレンジの辺に仮に数を置いて矛盾を探そう';
+        return 'オレンジの道に仮に数を置いて矛盾を探そう';
       default:
-        return 'オレンジの辺を見てみよう';
+        return 'オレンジの道を見てみよう';
     }
   };
   const doHint = (): void => {

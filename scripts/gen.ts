@@ -5,28 +5,6 @@
 import { LETTERS, needLevel, newSt, profile, puzOf, randomLog10, solveWith, type LevelDef } from '../src/logic.ts';
 import { brute } from './brute.ts';
 
-type Pt = [number, number];
-const sub = (a: Pt, b: Pt): Pt => [a[0] - b[0], a[1] - b[1]];
-const cross = (a: Pt, b: Pt): number => a[0] * b[1] - a[1] * b[0];
-/** 線分 ab と cd が 端点以外で 交わる（または ほぼ 重なる） */
-function segCross(a: Pt, b: Pt, c: Pt, d: Pt): boolean {
-  const d1 = cross(sub(b, a), sub(c, a));
-  const d2 = cross(sub(b, a), sub(d, a));
-  const d3 = cross(sub(d, c), sub(a, c));
-  const d4 = cross(sub(d, c), sub(b, c));
-  return d1 * d2 < -1e-9 && d3 * d4 < -1e-9;
-}
-function distPS(p: Pt, a: Pt, b: Pt): number {
-  const ab = sub(b, a);
-  const l2 = ab[0] * ab[0] + ab[1] * ab[1];
-  const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * ab[0] + (p[1] - a[1]) * ab[1]) / l2)) : 0;
-  return Math.hypot(p[0] - (a[0] + t * ab[0]), p[1] - (a[1] + t * ab[1]));
-}
-/** 2 本の 線分の 最短 距離（交差しないとき） */
-function distSS(a: Pt, b: Pt, c: Pt, d: Pt): number {
-  return Math.min(distPS(a, c, d), distPS(b, c, d), distPS(c, a, b), distPS(d, a, b));
-}
-
 export const why: Record<string, number> = {};
 const no = (k: string): null => ((why[k] = (why[k] ?? 0) + 1), null);
 
@@ -51,146 +29,105 @@ export function genGraph(rnd: () => number, o: GenOpt): Graph | null {
   }
   return null;
 }
+const SIDES: [number, number][] = [[0, -1], [-1, 0], [1, 0], [0, 1]];
+/** 格子の 上に 並べる。部屋は 整数の 格子点、道は となりの 部屋の あいだ、入口・出口は 部屋の となりの あいた 格子点 */
 function genGraph1(rnd: () => number, o: GenOpt): Graph | null {
   const { n, m } = o;
-  // 層ごとの 点の 数
-  const L = Math.min(o.layers, n);
-  const cnt = new Array<number>(L).fill(1);
-  for (let i = L; i < n; i++) {
-    let k = Math.floor(rnd() * L);
-    for (let t = 0; t < L && cnt[k]! >= 3; t++) k = (k + 1) % L;
-    cnt[k]!++;
+  // 部屋の 並び（つながった 形、3×3 まで）
+  const cells: [number, number][] = [[0, 0]];
+  const at = (x: number, y: number): number => cells.findIndex((c) => c[0] === x && c[1] === y);
+  let guard = 0;
+  while (cells.length < n && guard++ < 200) {
+    const [cx, cy] = cells[Math.floor(rnd() * cells.length)]!;
+    const [dx, dy] = SIDES[Math.floor(rnd() * 4)]!;
+    const x = cx + dx;
+    const y = cy + dy;
+    if (at(x, y) >= 0) continue;
+    const xs = cells.map((c) => c[0]).concat(x);
+    const ys = cells.map((c) => c[1]).concat(y);
+    if (Math.max(...xs) - Math.min(...xs) > 2 || Math.max(...ys) - Math.min(...ys) > 2) continue;
+    cells.push([x, y]);
   }
-  const px: number[] = [];
-  const py: number[] = [];
-  const layer: number[] = [];
-  for (let l = 0; l < L; l++) {
-    for (let r = 0; r < cnt[l]!; r++) {
-      layer.push(l);
-      px.push(l * 1.1 + (rnd() - 0.5) * 0.16);
-      py.push(((r + 0.5) * 2.8) / cnt[l]! + (rnd() - 0.5) * 0.22);
-    }
+  if (cells.length < n) return no('shape');
+  // 流れの 向きは おおまかに 上→下・左→右（まれに 逆）
+  const wx = 0.5 + rnd() * 0.5;
+  const pot = cells.map((c) => c[1] + wx * c[0] + (rnd() - 0.5) * 0.9);
+  const adj: [number, number][] = [];
+  for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) if (Math.abs(cells[a]![0] - cells[b]![0]) + Math.abs(cells[a]![1] - cells[b]![1]) === 1) adj.push(pot[a]! < pot[b]! ? [a, b] : [b, a]);
+  // つながる 辺の 集まり（全域木 ＋ ランダムな 追加）
+  const order = adj.slice();
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [order[i], order[j]] = [order[j]!, order[i]!];
   }
-  const P = (i: number): Pt => [px[i]!, py[i]!];
-  const segs: [Pt, Pt][] = [];
-  const e: [number, number][] = [];
-  const has = new Set<string>();
-  const okSeg = (a: Pt, b: Pt, skipNodes: number[]): boolean => {
-    for (const [c, d] of segs) {
-      if (segCross(a, b, c, d)) return false;
-      if (distSS(a, b, c, d) < 0.16 && !(Math.hypot(a[0] - c[0], a[1] - c[1]) < 1e-9 || Math.hypot(a[0] - d[0], a[1] - d[1]) < 1e-9 || Math.hypot(b[0] - c[0], b[1] - c[1]) < 1e-9 || Math.hypot(b[0] - d[0], b[1] - d[1]) < 1e-9)) return false;
-    }
-    for (let v = 0; v < n; v++) if (!skipNodes.includes(v) && distPS(P(v), a, b) < 0.3) return false;
+  const comp = Array.from({ length: n }, (_, i) => i);
+  const find = (x: number): number => (comp[x] === x ? x : (comp[x] = find(comp[x]!)));
+  const tree: [number, number][] = [];
+  const rest: [number, number][] = [];
+  for (const ed of order) {
+    const ra = find(ed[0]);
+    const rb = find(ed[1]);
+    if (ra !== rb) {
+      comp[ra] = rb;
+      tree.push(ed);
+    } else rest.push(ed);
+  }
+  if (tree.length !== n - 1) return no('conn');
+  const extra = Math.floor(rnd() * (rest.length + 1));
+  const e: [number, number][] = [...tree, ...rest.slice(0, extra)];
+  if (e.length > m) return no('toomany');
+  const inD = new Array<number>(n).fill(0);
+  const outD = new Array<number>(n).fill(0);
+  for (const [a, b] of e) (outD[a]!++, inD[b]!++);
+  // 入口・出口を おく あき 場所
+  const taken = new Set<string>(cells.map((c) => `${c[0]},${c[1]}`));
+  const free = (v: number): [number, number][] =>
+    SIDES.map(([dx, dy]) => [cells[v]![0] + dx, cells[v]![1] + dy] as [number, number]).filter(([x, y]) => !taken.has(`${x},${y}`));
+  const terms: { v: number; isIn: boolean; pos: [number, number] }[] = [];
+  const put = (v: number, isIn: boolean): boolean => {
+    const fs = free(v);
+    if (!fs.length) return false;
+    // 入口は 上・左、出口は 下・右 の 側を えらびやすく
+    const score = (p: [number, number]): number => {
+      const d = (p[0] - cells[v]![0]) * 0.8 + (p[1] - cells[v]![1]);
+      return (isIn ? -d : d) + rnd() * 1.4;
+    };
+    fs.sort((p, q) => score(q) - score(p));
+    const pos = fs[0]!;
+    taken.add(`${pos[0]},${pos[1]}`);
+    terms.push({ v, isIn, pos });
+    if (isIn) inD[v]!++;
+    else outD[v]!++;
     return true;
   };
-  // 内部の 辺 の 数 k（外部の 辺を 引いた 残り）。入口・出口は あとで 数える
-  const pairs: [number, number][] = [];
-  for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) if (layer[a]! < layer[b]!) pairs.push([a, b]);
-  for (let i = pairs.length - 1; i > 0; i--) {
-    const j = Math.floor(rnd() * (i + 1));
-    [pairs[i], pairs[j]] = [pairs[j]!, pairs[i]!];
+  for (let v = 0; v < n; v++) {
+    if (inD[v] === 0 && !put(v, true)) return no('need');
+    if (outD[v] === 0 && !put(v, false)) return no('need');
   }
-  // 隣の 層を 優先
-  pairs.sort((p, q) => layer[p[1]]! - layer[p[0]]! - (layer[q[1]]! - layer[q[0]]!) + (rnd() - 0.5) * 1.6);
-  // 必要な 外部の 辺（入口・出口）: 入る辺・出る辺が 1 本ずつ 以上、次数 3 以上。点ごとに 入口 1 本・出口 1 本まで
-  const planExt = (list: [number, number][], lenient = false): { v: number; isIn: boolean }[] | null => {
-    const inD = new Array<number>(n).fill(0);
-    const outD = new Array<number>(n).fill(0);
-    for (const [a, b] of list) (outD[a]!++, inD[b]!++);
-    const out: { v: number; isIn: boolean }[] = [];
-    for (let v = 0; v < n; v++) {
-      let ei = inD[v]! === 0 ? 1 : 0;
-      let eo = outD[v]! === 0 ? 1 : 0;
-      if (inD[v]! + outD[v]! + ei + eo < 3) {
-        if (ei && eo) {
-          if (!lenient) return null;
-          out.push({ v, isIn: true }, { v, isIn: false });
-          continue;
-        }
-        if (ei) eo = 1;
-        else if (eo) ei = 1;
-        else if (rnd() < 0.5) ei = 1;
-        else eo = 1;
-      }
-      if (ei) out.push({ v, isIn: true });
-      if (eo) out.push({ v, isIn: false });
+  for (let v = 0; v < n; v++) {
+    while (inD[v]! + outD[v]! < 3) {
+      const isIn = inD[v]! === outD[v]! ? rnd() < 0.5 : inD[v]! < outD[v]!;
+      if (!put(v, isIn)) return no('deg');
     }
-    return out;
-  };
-  const total = (list: [number, number][]): number => {
-    const p = planExt(list, true);
-    return p ? list.length + p.length : 99;
-  };
-  for (const [a, b] of pairs) {
-    const key = `${a},${b}`;
-    if (has.has(key)) continue;
-    if (!okSeg(P(a), P(b), [a, b])) continue;
-    const nx = [...e, [a, b] as [number, number]];
-    if (total(nx) > m) continue;
-    e.push([a, b]);
-    has.add(key);
-    segs.push([P(a), P(b)]);
-    if (total(e) === m && planExt(e)) break;
   }
-  const ext0 = planExt(e);
-  if (!ext0) return no('deg');
-  const ext = ext0.slice();
-  const hasIn = new Array<boolean>(n).fill(false);
-  const hasOut = new Array<boolean>(n).fill(false);
-  for (const x of ext) (x.isIn ? (hasIn[x.v] = true) : (hasOut[x.v] = true));
-  let guard = 0;
-  while (e.length + ext.length < m && guard++ < 80) {
+  if (e.length + terms.length > m) return no('over');
+  let g2 = 0;
+  while (e.length + terms.length < m && g2++ < 60) {
     const v = Math.floor(rnd() * n);
-    const isIn = rnd() < 0.5;
-    if (isIn ? hasIn[v] : hasOut[v]) continue;
-    ext.push({ v, isIn });
-    if (isIn) hasIn[v] = true;
-    else hasOut[v] = true;
+    if (inD[v]! + outD[v]! >= 4) continue;
+    put(v, rnd() < 0.5);
   }
-  if (e.length + ext.length !== m) return no('extfill');
-  // 外部の 端の 位置（交差しない 向きを さがす）
+  if (e.length + terms.length !== m) return no('fill');
+  // 座標を 0 始まりに
+  const all = [...cells, ...terms.map((t) => t.pos)];
+  const mx = Math.min(...all.map((c) => c[0]));
+  const my = Math.min(...all.map((c) => c[1]));
+  const px = cells.map((c) => c[0] - mx);
+  const py = cells.map((c) => c[1] - my);
   const ex: [number, number][] = e.map(() => [0, 0]);
-  const anchors: Pt[] = [];
-  const extEdges: [number, number][] = [];
-  const extPos: [number, number][] = [];
-  for (const x of ext) {
-    const c = P(x.v);
-    const R = 0.72;
-    const dirsIn: Pt[] = [[-1, 0], [-0.75, -0.7], [0, -1], [-0.75, 0.7], [0, 1]];
-    const dirsOut: Pt[] = [[1, 0], [0.75, 0.7], [0, 1], [0.75, -0.7], [0, -1]];
-    const ds = (x.isIn ? dirsIn : dirsOut).slice();
-    for (let i = ds.length - 1; i > 0; i--) {
-      const j = Math.floor(rnd() * (i + 1));
-      [ds[i], ds[j]] = [ds[j]!, ds[i]!];
-    }
-    // 先頭の 向きを ひかえめに: 左右が 自然
-    let done = false;
-    for (const d of ds) {
-      const len = Math.hypot(d[0], d[1]);
-      const a: Pt = [c[0] + (d[0] / len) * R, c[1] + (d[1] / len) * R];
-      if (!okSeg(a, c, [x.v])) continue;
-      if (anchors.some((q) => Math.hypot(q[0] - a[0], q[1] - a[1]) < 0.5)) continue;
-      let near = false;
-      for (let v = 0; v < n; v++) if (v !== x.v && Math.hypot(P(v)[0] - a[0], P(v)[1] - a[1]) < 0.45) near = true;
-      if (near) continue;
-      anchors.push(a);
-      segs.push([a, c]);
-      extEdges.push(x.isIn ? [-1, x.v] : [x.v, -1]);
-      extPos.push(a);
-      done = true;
-      break;
-    }
-    if (!done) return no('stub');
-  }
-  extEdges.forEach((ed, i) => {
-    e.push(ed);
-    ex.push(extPos[i]!);
-  });
-  // 数字の ふだ（辺の まんなか）が ぶつからない・点に 近すぎない
-  const mids: Pt[] = e.map(([a, b], i) => (a >= 0 && b >= 0 ? [(px[a]! + px[b]!) / 2, (py[a]! + py[b]!) / 2] : [(ex[i]![0] + (a >= 0 ? px[a]! : px[b]!)) / 2, (ex[i]![1] + (a >= 0 ? py[a]! : py[b]!)) / 2]));
-  for (let i = 0; i < mids.length; i++) {
-    for (let j = i + 1; j < mids.length; j++) if (Math.hypot(mids[i]![0] - mids[j]![0], mids[i]![1] - mids[j]![1]) < 0.5) return no('mid');
-    for (let v = 0; v < n; v++) if (Math.hypot(mids[i]![0] - px[v]!, mids[i]![1] - py[v]!) < 0.32) return no('midnode');
+  for (const t of terms) {
+    e.push(t.isIn ? [-1, t.v] : [t.v, -1]);
+    ex.push([t.pos[0] - mx, t.pos[1] - my]);
   }
   return { n, px, py, e, ex };
 }
