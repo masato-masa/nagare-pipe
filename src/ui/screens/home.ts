@@ -2,6 +2,7 @@ import { artUrl } from '../art.ts';
 import { ALL_LEVELS } from '../../levels.ts';
 import { iconGear } from '../icons.ts';
 import { openDevSheet, openSettingsSheet } from '../sheets.ts';
+import { isNativeApp } from '../../native/platform.ts';
 import type { Deps } from '../types.ts';
 
 const stageNo = (id: string): number => ALL_LEVELS.findIndex((l) => l.id === id) + 1;
@@ -23,7 +24,7 @@ export function renderHome(root: HTMLElement, deps: Deps): () => void {
             <button class="home-btn select-btn" type="button">ステージを選ぶ</button>
           </div>
         </div>
-        <button class="dev-pill" type="button">テスト用</button>
+        ${isNativeApp ? '' : '<button class="dev-pill" type="button">テスト用</button>'}
       </div>`;
   };
   draw();

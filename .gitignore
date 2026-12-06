@@ -14,3 +14,12 @@ assets-src/
 *.tmp.txt
 *.tmp.done
 *.tmp.sh
+
+# Capacitor
+dist-app/
+.env.app.local
+ios/App/Pods/
+ios/App/build/
+ios/DerivedData/
+ios/App/App/public/
+ios/capacitor-cordova-ios-plugins/

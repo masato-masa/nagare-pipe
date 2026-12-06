@@ -1,6 +1,9 @@
 import './styles/base.css';
 import './styles/game.css';
 import './styles/menu.css';
+import './styles/ads.css';
+import { sfx } from './ui/sfx.ts';
+import { initAds } from './native/ads.ts';
 import { Router } from './ui/router.ts';
 import { Progress } from './ui/storage.ts';
 import { renderGame } from './ui/screens/game.ts';
@@ -23,3 +26,15 @@ router.onChange((route) => {
   else cleanup = renderGame(app, route.levelId, deps);
 });
 router.start();
+// アプリ版だけ: 余白は先に確保し、同意・ATT・バナーは UI が出てから少し待って始める（ブラウザ版は何もしない）。
+initAds();
+
+// 画面のボタン（ホーム・設定・メモ・次へ など）に小さな音。数字・もどす・やり直し・ヒント・消すは各自で鳴らす。
+document.addEventListener(
+  'click',
+  (ev) => {
+    const b = (ev.target as HTMLElement).closest('.home-btn, .icon-btn, .memo-btn, .sheet-btn, .sheet-link, .switch, .next-btn, .home-btn2, .dev-pill');
+    if (b && !(b as HTMLButtonElement).disabled) sfx.tap();
+  },
+  true,
+);

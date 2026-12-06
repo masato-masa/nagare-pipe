@@ -404,6 +404,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     fresh.clear();
     persist();
     if (kind === 'put' && valid(P, val)) {
+      sfx.drop(v); // さいごの 1 本も 入れた 音を 鳴らしてから 流れが つづく
       win();
       return;
     }
@@ -420,8 +421,10 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
   };
   const press = (v: number): void => {
     if (cleared) return;
-    if (sel < 0) return;
-    if (given[sel]) return;
+    if (sel < 0 || given[sel]) {
+      sfx.nope(); // 選んで いない道・はじめから 入っている道には 入れられない
+      return;
+    }
     if (curHint) clearHint();
     snap();
     if (noteMode) {
@@ -441,7 +444,11 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     }
   };
   const eraseSel = (): void => {
-    if (cleared || sel < 0 || given[sel] || (!val[sel] && !notes[sel])) return;
+    if (cleared) return;
+    if (sel < 0 || given[sel] || (!val[sel] && !notes[sel])) {
+      sfx.nope();
+      return;
+    }
     clearHint();
     snap();
     val[sel] = 0;
@@ -452,6 +459,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     if (i === sel) sel = -1;
     else sel = i;
     if (sel >= 0) sfx.pick();
+    else sfx.deselect();
     refresh();
     note();
   };
@@ -539,6 +547,10 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
   const undo = (): void => {
     if (cleared) return;
     clearHint();
+    if (!undoStack.length && !stash) {
+      sfx.nope();
+      return;
+    }
     if (undoStack.length) {
       const s = undoStack.pop()!;
       restore(s.v, s.n);
@@ -553,7 +565,10 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
   const retry = (): void => {
     if (cleared) return;
     clearHint();
-    if (val.every((v, i) => v === given[i]) && notes.every((n) => n === 0)) return;
+    if (val.every((v, i) => v === given[i]) && notes.every((n) => n === 0)) {
+      sfx.nope();
+      return;
+    }
     stash = { v: Int8Array.from(val), n: Int32Array.from(notes), undo: undoStack };
     undoStack = [];
     sfx.back();

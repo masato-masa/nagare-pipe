@@ -14,12 +14,22 @@
     "clear": "node scripts/touch-clear.mjs http://localhost:5441",
     "art": "node scripts/slice-art.mjs",
     "icons": "node --experimental-strip-types scripts/build-icons.mjs",
-    "deploy": "node scripts/deploy-pages.mjs"
+    "deploy": "node scripts/deploy-pages.mjs",
+    "build:app": "tsc --noEmit && vite build --mode app",
+    "cap:sync": "npm run build:app && cap sync",
+    "app-icon": "node scripts/make-app-icons.mjs"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.1.0",
+    "@capacitor/ios": "^9.1.0",
     "@types/node": "^24.0.0",
     "sharp": "^0.35.5",
     "typescript": "^5.9.0",
     "vite": "^7.0.0"
+  },
+  "dependencies": {
+    "@capacitor-community/admob": "^9.0.0",
+    "@capacitor/core": "^9.1.0",
+    "@capacitor/splash-screen": "^9.0.2"
   }
 }

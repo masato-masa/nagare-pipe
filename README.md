@@ -137,3 +137,12 @@ npm test         # audit。必ず通す
 - 設定: 効果音と BGM の入切（にゃんどくと同じ）。
 - クリア画面: 「ねこ段」に当たる段位表示はない。
 - 文言: ホームのボタンは漢字まじり（始める / 続きから / ステージを選ぶ）。にゃんどくはひらがな（はじめる / ステージを えらぶ）。2026-12-05 に分かち書きをやめた方針による。にゃんどく側は変えていない。
+
+## iPhone アプリ版（Capacitor + AdMob バナー）
+
+にゃんどくと同じ構成（Vault `Knowledge/ios-release-capacitor.md`）。Web 版（Pages）は変わらない。
+
+- `npm run build:app`（相対 base・出力 `dist-app/`）→ `npx cap sync ios`。クラウドビルドは `codemagic.yaml`（Codemagic の環境変数: `ADMOB_IOS_APP_ID`・`VITE_ADMOB_BANNER_IOS`・`APP_STORE_APPLE_ID`、App Store Connect 連携名 `nagare-asc`）。
+- 広告は画面下のバナーのみ（`src/native/ads.ts` の `initAds()`）。同意（UMP）→ ATT → 初期化。環境変数が無ければ Google のテスト ID（審査には出さない）。
+- バナーの余白は `src/styles/ads.css`（`html.has-ads` はアプリ版だけに付く）。高さ＋セーフエリアを全体の下に空ける。
+- アプリ ID は仮の `com.masatomasa.nagarepipe`。アイコンは `npm run app-icon`（旧パイプ絵のまま）。Windows では Xcode ビルド・実機は未確認。

@@ -1,0 +1,20 @@
+/* アプリ版だけ: 画面下のバナー広告の分（高さ＋セーフエリア）を全体の下に空ける。
+   html.has-ads は src/native/ads.ts が最初の描画の前に付ける。Web 版には付かないので何も変わらない。 */
+html.has-ads {
+  --ad-h: 60px;
+  --ad-space: calc(var(--ad-h) + env(safe-area-inset-bottom));
+}
+html.has-ads body {
+  /* バナーはこの下の領域に重なる */
+  padding-bottom: var(--ad-space);
+  box-sizing: border-box;
+}
+/* 各画面の高さ・下の余白は、広告の分だけ縮める（セーフエリアは --ad-space に含めたので二重に取らない） */
+html.has-ads .app {
+  min-height: calc(100dvh - var(--ad-space));
+  padding-bottom: 8px;
+}
+html.has-ads .game-screen {
+  height: calc(100dvh - var(--ad-space));
+  padding-bottom: 8px;
+}

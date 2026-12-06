@@ -190,10 +190,32 @@ const buzz = (ms: number | number[]): void => {
 };
 
 export const sfx = {
-  /** 辺を えらんだ（こつ） */
+  /** 辺を えらんだ（こつ）。録音を 高めに 小さく。つづけて えらんでも 耳に 刺さらない */
   pick(): void {
     if (!gate('pick', 40)) return;
-    tone(620, 0.05, 'triangle', 0.04, 0, 520, 2600);
+    if (sample('cross', semis(4), 0.7)) {
+      buzz(4);
+      return;
+    }
+    tone(620, 0.05, 'triangle', 0.06, 0, 520, 2600);
+  },
+  /** 選びを はずした / 何も ない ところを タップ（ひくく 小さく） */
+  deselect(): void {
+    if (!gate('deselect', 40)) return;
+    if (sample('cross', semis(-7), 0.6)) return;
+    tone(300, 0.05, 'sine', 0.04, 0, 240, 2000);
+  },
+  /** 道を えらんで いないのに 数字を 押した（やさしい 「まだだよ」。連打しても 一定の 間隔） */
+  nope(): void {
+    if (!gate('nope', 160)) return;
+    if (sample('cross', semis(-9), 0.8)) return;
+    tone(260, 0.08, 'sine', 0.05, 0, 200, 1800);
+  },
+  /** 画面の ボタン（メモ・ホーム・設定・次へ など） */
+  tap(): void {
+    if (!gate('tap', 60)) return;
+    if (sample('cross', semis(2), 0.6)) return;
+    tone(700, 0.04, 'triangle', 0.04, 0, 640, 2600);
   },
   /** 数を 入れた（ぽちゃん。大きい 数ほど 低い 水音） */
   drop(v = 1): void {
@@ -228,13 +250,17 @@ export const sfx = {
     tone(170, 0.1, 'square', 0.025, 0, 120, 700);
     buzz(14);
   },
+  /** もどす / やり直し（ひくい 水音。録音を さげて 鳴らす） */
   back(): void {
     if (!gate('back', 30)) return;
-    tone(330, 0.07, 'sine', 0.045, 0, 220, 2400);
+    if (sample('cross', semis(-6), 0.9)) return;
+    tone(330, 0.07, 'sine', 0.06, 0, 220, 2400);
   },
+  /** ヒント（やわらかい 2 音のベル。ひびきは みじかく） */
   hint(): void {
-    tone(880, 0.12, 'sine', 0.08, 0, 0, 3000);
-    tone(1318.5, 0.2, 'sine', 0.07, 0.1, 0, 3000);
+    if (!gate('hint', 120)) return;
+    tone(880, 0.14, 'sine', 0.09, 0, 0, 3000);
+    tone(1318.5, 0.22, 'sine', 0.08, 0.1, 0, 3000);
     buzz(10);
   },
   /** 水が 流れる（つぎつぎ 高く） */
