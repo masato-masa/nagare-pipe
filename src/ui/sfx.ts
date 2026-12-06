@@ -107,7 +107,7 @@ function tone(freq: number, dur: number, type: OscillatorType, vol: number, at =
   o.stop(t0 + dur + 0.03);
 }
 
-// ---- BGM（にゃんどくと 同じ Suno の曲を <audio> で ループ。効果音の 入切とは 別） ----
+// ---- BGM（にゃんどくと 同じ Suno 有料プランで作った曲「Lilting Garden Path」（つなぎ目なしのループ加工済み）を <audio> で ループ。効果音の 入切とは 別） ----
 /** BGM の音量（にゃんどくと 同じ。効果音の 下で、考えるのを 邪魔しない 小ささ） */
 const BGM_GAIN = 0.1;
 const bgmUrl = Object.values(

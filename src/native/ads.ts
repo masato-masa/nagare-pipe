@@ -1,7 +1,7 @@
 // 広告（AdMob）。アプリ版（Capacitor）でだけ動く。ブラウザ版は全部 no-op。
 //
 // 方針:
-//  - 出すのは画面下のバナーだけ（インタースティシャルなし）。
+//  - 画面下のバナー ＋ インタースティシャル（クリア後の「次へ」・4 面目から・3 クリアごと）。
 //  - バナーは盤・数字パッドに重ならないよう、アプリ全体の下に「バナーの高さ＋セーフエリア」の余白を取る
 //    （styles/ads.css。読み込み前から枠を確保して、広告が出ても画面が跳ねない）。
 //  - 同意（UMP）→ ATT → SDK 初期化の順。同意が得られない・読み込み失敗でもゲームは止まらない。
@@ -64,6 +64,8 @@ export function initAds(): Promise<void> {
 
       if (!info.canRequestAds) return;
       await AdMob.initialize();
+      interReady = true;
+      void loadInterstitial();
 
       // 3. バナー。実際の高さが分かったら余白を合わせる（大きく変わらないので跳ねない）。
       await AdMob.addListener(BannerAdPluginEvents.SizeChanged, (size) => {
@@ -94,4 +96,51 @@ export async function openPrivacyOptions(): Promise<void> {
   } catch {
     /* 無視 */
   }
+}
+
+
+// ---- インタースティシャル（クリア画面の「次へ」直後だけ。4 面目から、3 クリアごと。時間条件なし。にゃんどくと同じ）----
+const TEST_INTERSTITIAL = {
+  ios: 'ca-app-pub-3940256099942544/4411468910',
+  android: 'ca-app-pub-3940256099942544/1033173712',
+};
+const INTERSTITIAL_ID: string =
+  (nativePlatform === 'ios' ? env.VITE_ADMOB_INTERSTITIAL_IOS : env.VITE_ADMOB_INTERSTITIAL_ANDROID) ||
+  (nativePlatform === 'ios' ? TEST_INTERSTITIAL.ios : TEST_INTERSTITIAL.android);
+const IS_TEST_INTERSTITIAL = INTERSTITIAL_ID.startsWith('ca-app-pub-3940256099942544/');
+const FIRST_AD_LEVEL = 4; // これより前の面では出さない
+const EVERY_CLEARS = 3; // 何クリアごとに出すか
+
+let interReady = false;
+let interLoaded = false;
+let clearsSinceAd = 0;
+
+async function loadInterstitial(): Promise<void> {
+  if (!interReady) return;
+  try {
+    const { AdMob } = await import('@capacitor-community/admob');
+    await AdMob.prepareInterstitial({ adId: INTERSTITIAL_ID, isTesting: IS_TEST_INTERSTITIAL });
+    interLoaded = true;
+  } catch {
+    interLoaded = false; // 読み込めなくてもゲームは続く。次のクリアで再挑戦する。
+  }
+}
+
+/** クリア画面で「次へ」が押されたときに呼ぶ（clearedLevel は 1 始まりの面番号）。出すべきときだけ出す。await 不要。 */
+export function maybeShowInterstitial(clearedLevel: number): void {
+  if (!isNativeApp) return;
+  clearsSinceAd += 1;
+  if (clearedLevel < FIRST_AD_LEVEL) return;
+  if (clearsSinceAd < EVERY_CLEARS) return;
+  if (!interReady || !interLoaded) {
+    void loadInterstitial(); // 次回に備える
+    return;
+  }
+  clearsSinceAd = 0;
+  interLoaded = false;
+  void import('@capacitor-community/admob').then(({ AdMob }) =>
+    AdMob.showInterstitial()
+      .catch(() => undefined)
+      .finally(() => void loadInterstitial()),
+  );
 }

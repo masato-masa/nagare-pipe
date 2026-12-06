@@ -1,3 +1,4 @@
+import { maybeShowInterstitial } from '../../native/ads.ts';
 import { getLevel, nextLevelId, worldIndexOf, ALL_LEVELS } from '../../levels.ts';
 import { TECH, errorsOf, hintFor, puzOf, valid, type Errs, type Hint } from '../../logic.ts';
 import { BAD, FLOOR, FLOOR_EDGE, HINT, INK, SOIL, SOIL_EDGE, TRAIL, arrowHead, artUrl, pic, preloadArt } from '../art.ts';
@@ -684,7 +685,10 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     else if (el.closest('.undo-btn')) undo();
     else if (el.closest('.retry-btn')) retry();
     else if (el.closest('.hint-btn')) doHint();
-    else if (el.closest('.next-btn') && next) deps.go({ screen: 'play', levelId: next });
+    else if (el.closest('.next-btn') && next) {
+      maybeShowInterstitial(stageNo(level.id));
+      deps.go({ screen: 'play', levelId: next });
+    }
     else if (el.closest('.home-btn2')) deps.go({ screen: 'home' });
   };
   const onKey = (ev: KeyboardEvent): void => {
