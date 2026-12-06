@@ -27,6 +27,12 @@ const RESERVED_HEIGHT = 60;
 
 let starting: Promise<void> | null = null;
 
+// UMP が「プライバシー設定（同意の取り消し）への入口を出せ」と言っているか。
+// 取れない・日本など不要の地域では false のまま（= 設定にボタンを出さない）。
+let privacyRequired = false;
+/** 設定シートが「広告とプライバシーの設定」を出すか決めるのに使う。 */
+export const isPrivacyOptionsRequired = (): boolean => privacyRequired;
+
 function setBannerHeight(px: number): void {
   document.documentElement.style.setProperty('--ad-h', `${Math.max(0, Math.round(px))}px`);
 }
@@ -47,6 +53,8 @@ export function initAds(): Promise<void> {
       if (info.isConsentFormAvailable && info.status === AdmobConsentStatus.REQUIRED) {
         info = await AdMob.showConsentForm();
       }
+
+      privacyRequired = String(info.privacyOptionsRequirementStatus) === 'REQUIRED';
 
       // 2. ATT（iOS）。まだ聞いていないときだけ。拒否されても広告は出せる（非パーソナライズ）。
       if (nativePlatform === 'ios') {
@@ -81,6 +89,8 @@ export async function openPrivacyOptions(): Promise<void> {
   try {
     const { AdMob } = await import('@capacitor-community/admob');
     await AdMob.showPrivacyOptionsForm();
+    const info = await AdMob.requestConsentInfo();
+    privacyRequired = String(info.privacyOptionsRequirementStatus) === 'REQUIRED';
   } catch {
     /* 無視 */
   }
