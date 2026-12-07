@@ -24,7 +24,7 @@ export function renderHome(root: HTMLElement, deps: Deps): () => void {
             <button class="home-btn select-btn" type="button">ステージを選ぶ</button>
           </div>
         </div>
-        ${isNativeApp ? '' : '<button class="dev-pill" type="button">テスト用</button>'}
+        ${isNativeApp || import.meta.env.MODE === 'app' ? '' : '<button class="dev-pill" type="button">テスト用</button>'}
       </div>`;
   };
   draw();
