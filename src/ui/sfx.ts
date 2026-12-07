@@ -1,6 +1,7 @@
 // 効果音は録音（にゃんどくと 同じ ElevenLabs の音。src/assets/sfx/<名前>.wav）を 鳴らし、
 // 読み込めて いない 音だけ WebAudio の 合成音で 代わりに 鳴らす。URL に ?mute を付けると鳴らさない。
 import { settings } from './storage.ts';
+import { isNativeApp } from '../native/platform.ts';
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
@@ -116,7 +117,9 @@ const bgmUrl = Object.values(
 let bgmOn = !forceMute && settings.bgm();
 let bgmEl: HTMLAudioElement | null = null;
 let retryArmed = false;
-let fadeTimer = 0;
+let bgmCtx: AudioContext | null = null;
+let bgmBus: GainNode | null = null;
+let bgmNode: MediaElementAudioSourceNode | null = null;
 
 function bgmElement(): HTMLAudioElement | null {
   if (!bgmUrl || typeof Audio === 'undefined') return null;
@@ -124,7 +127,6 @@ function bgmElement(): HTMLAudioElement | null {
     bgmEl = new Audio(bgmUrl);
     bgmEl.preload = 'auto';
     bgmEl.loop = true;
-    bgmEl.volume = BGM_GAIN;
   }
   return bgmEl;
 }
@@ -133,15 +135,28 @@ function startBgm(): void {
   if (!bgmOn) return;
   const el = bgmElement();
   if (!el) return;
-  // 入りは 1.2 秒で ふわっと 上げる
-  window.clearInterval(fadeTimer);
-  el.volume = 0;
-  const t0 = performance.now();
-  fadeTimer = window.setInterval(() => {
-    const k = Math.min(1, (performance.now() - t0) / 1200);
-    el.volume = BGM_GAIN * k;
-    if (k >= 1) window.clearInterval(fadeTimer);
-  }, 50);
+  // iOS の WebView は <audio> の volume を無視するので、音量は WebAudio のゲインで下げる。
+  try {
+    if (!bgmCtx) {
+      bgmCtx = new AudioContext();
+      bgmBus = bgmCtx.createGain();
+      bgmBus.connect(bgmCtx.destination);
+    }
+    if (bgmCtx.state === 'suspended') void bgmCtx.resume();
+    if (!bgmNode) {
+      bgmNode = bgmCtx.createMediaElementSource(el);
+      bgmNode.connect(bgmBus!);
+    }
+    // すでに鳴っていれば何もしない（二重に始めない・音量の谷を作らない）
+    if (!el.paused && bgmCtx.state === 'running') return;
+    // 入りは 1.2 秒で ふわっと 上げる
+    const g = bgmBus!.gain;
+    g.cancelScheduledValues(bgmCtx.currentTime);
+    g.setValueAtTime(0.0001, bgmCtx.currentTime);
+    g.exponentialRampToValueAtTime(BGM_GAIN, bgmCtx.currentTime + 1.2);
+  } catch {
+    el.volume = BGM_GAIN; // WebAudio が使えなければ要素の音量で代用
+  }
   if (el.paused) void el.play().catch(() => armRetry());
 }
 
@@ -162,22 +177,26 @@ export function setBgmOn(v: boolean): void {
   bgmOn = v && !forceMute;
   settings.setBgm(v);
   if (bgmOn) startBgm();
-  else {
-    window.clearInterval(fadeTimer);
-    bgmEl?.pause();
-  }
+  else bgmEl?.pause();
 }
 
 if (typeof document !== 'undefined') {
   // 開いた時点から 読み始め、最初の 操作で 流れ始める
   if (bgmOn) {
     bgmElement();
+    // アプリ版（Capacitor）は起動直後から流す。iOS の WebView は <audio> の自動再生を許している。
+    // それでも AudioContext が止まったままなら、最初のタップで始める（armRetry）。
+    // ブラウザ版は自動再生の制限があるので、最初の操作まで待つ。
     armRetry();
+    if (isNativeApp && !document.hidden) startBgm();
   }
   // 別の タブに 移ったら 止め、戻ったら 続きから
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) bgmEl?.pause();
-    else if (bgmOn && bgmEl && !retryArmed && bgmEl.currentTime > 0) void bgmEl.play().catch(() => armRetry());
+    else if (bgmOn && bgmEl && !retryArmed && bgmEl.currentTime > 0) {
+      void bgmCtx?.resume().catch(() => undefined);
+      void bgmEl.play().catch(() => armRetry());
+    }
   });
 }
 
