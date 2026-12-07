@@ -142,7 +142,7 @@ npm test         # audit。必ず通す
 
 にゃんどくと同じ構成（Vault `Knowledge/ios-release-capacitor.md`）。Web 版（Pages）は変わらない。
 
-- `npm run build:app`（相対 base・出力 `dist-app/`）→ `npx cap sync ios`。クラウドビルドは `codemagic.yaml`（Codemagic の環境変数: `ADMOB_IOS_APP_ID`・`VITE_ADMOB_BANNER_IOS`・`APP_STORE_APPLE_ID`、App Store Connect 連携名 `nagare-asc`）。
+- `npm run build:app`（相対 base・出力 `dist-app/`）→ `npx cap sync ios`。クラウドビルドは `codemagic.yaml`（Codemagic の環境変数: `ADMOB_IOS_APP_ID`・`VITE_ADMOB_BANNER_IOS`・`APP_STORE_APPLE_ID`、App Store Connect 連携名 `nyandoku-asc`）。
 - 広告は画面下のバナーのみ（`src/native/ads.ts` の `initAds()`）。同意（UMP）→ ATT → 初期化。環境変数が無ければ Google のテスト ID（審査には出さない）。
 - バナーの余白は `src/styles/ads.css`（`html.has-ads` はアプリ版だけに付く）。高さ＋セーフエリアを全体の下に空ける。
 - アプリ ID は仮の `com.masatomasa.nagarepipe`。アイコンは `npm run app-icon`（旧パイプ絵のまま）。Windows では Xcode ビルド・実機は未確認。
