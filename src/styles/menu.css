@@ -52,3 +52,15 @@
 .world-name {
   white-space: nowrap;
 }
+
+/* お試し版（ノードに数字を置く版）の説明 */
+.trial-note {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: #fff7e0;
+  color: #6d5442;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  text-align: left;
+}

@@ -33,7 +33,7 @@ export function renderHome(root: HTMLElement, deps: Deps): () => void {
     if (t.closest('.resume-btn')) deps.go({ screen: 'play', levelId: store.firstUncleared() });
     else if (t.closest('.select-btn')) deps.go({ screen: 'select' });
     else if (t.closest('.settings-btn')) openSettingsSheet();
-    else if (t.closest('.dev-pill')) openDevSheet(store, draw);
+    else if (t.closest('.dev-pill')) openDevSheet(store, draw, deps.go);
   };
   root.addEventListener('click', onClick);
   return () => root.removeEventListener('click', onClick);

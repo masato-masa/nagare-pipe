@@ -1,6 +1,8 @@
 // 遊びかた・設定・開発者メニュー。素の DOM で、開くときに作って body に足し、閉じるときに外す。
 import { isBgmOn, isOn, setBgmOn, setOn } from './sfx.ts';
 import { isPrivacyOptionsRequired, openPrivacyOptions } from '../native/ads.ts';
+import { TRIALS } from '../trial.ts';
+import type { Route } from './router.ts';
 import type { Progress } from './storage.ts';
 
 function openSheet(body: string, wire?: (root: HTMLElement, close: () => void) => void): void {
@@ -75,16 +77,37 @@ export function openSettingsSheet(): void {
   );
 }
 
-export function openDevSheet(store: Progress, refresh: () => void): void {
+export const TRIAL_NOTE =
+  'お試し版：巣・部屋・チーズに 1 から順に、1 回ずつ数を入れます。巣の数は出ていくネズミ、チーズの数は入るネズミ、部屋の数は通るネズミ。どの道にも 1 匹以上 通り、部屋は 入る数 ＝ 出る数 です。青いふだがヒント。';
+
+export function openDevSheet(store: Progress, refresh: () => void, go?: (r: Route) => void): void {
   openSheet(
     `<h2 class="sheet-title">テストツール</h2>
      <p class="dev-note">本番では使わない、動作確認用のボタンです。</p>
      <button class="sheet-row unlock-all" type="button">全ステージ開放</button>
+     ${go ? '<button class="sheet-row trial-open" type="button">お試し版</button>' : ''}
      <button class="sheet-row danger clear-all" type="button">記録を全部消す</button>
      <p class="dev-status"></p>
      <button class="sheet-link sheet-close" type="button">とじる</button>`,
-    (root) => {
+    (root, close) => {
       const status = root.querySelector<HTMLElement>('.dev-status')!;
+      root.querySelector('.trial-open')?.addEventListener('click', () => {
+        close();
+        openSheet(
+          `<h2 class="sheet-title">お試し版</h2>
+           <p class="dev-note">${TRIAL_NOTE}</p>
+           ${TRIALS.map((t) => `<button class="sheet-row trial-go" type="button" data-id="${t.id}">${t.name}（${t.kind.length} ノード）</button>`).join('')}
+           <button class="sheet-link sheet-close" type="button">とじる</button>`,
+          (r2, close2) => {
+            r2.querySelectorAll<HTMLElement>('.trial-go').forEach((b) =>
+              b.addEventListener('click', () => {
+                close2();
+                go?.({ screen: 'trial', id: b.dataset.id! });
+              }),
+            );
+          },
+        );
+      });
       root.querySelector('.unlock-all')!.addEventListener('click', () => {
         store.unlockAll();
         status.textContent = '全ステージを開放しました。';

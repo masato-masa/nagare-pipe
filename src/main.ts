@@ -9,6 +9,8 @@ import { Progress } from './ui/storage.ts';
 import { renderGame } from './ui/screens/game.ts';
 import { renderHome } from './ui/screens/home.ts';
 import { renderSelect } from './ui/screens/select.ts';
+import { renderTrial } from './ui/screens/trial.ts';
+import { isNativeApp } from './native/platform.ts';
 
 const app = document.querySelector<HTMLElement>('#app')!;
 const store = new Progress();
@@ -23,7 +25,11 @@ router.onChange((route) => {
   const deps = { store, go };
   if (route.screen === 'home') cleanup = renderHome(app, deps);
   else if (route.screen === 'select') cleanup = renderSelect(app, deps);
-  else cleanup = renderGame(app, route.levelId, deps);
+  else if (route.screen === 'trial') {
+    // お試し版は 開発者メニュー（テスト用）から。アプリ版では 出さない
+    if (isNativeApp || import.meta.env.MODE === 'app') router.go({ screen: 'home' });
+    else cleanup = renderTrial(app, route.id, deps);
+  } else cleanup = renderGame(app, route.levelId, deps);
 });
 router.start();
 // アプリ版だけ: 余白は先に確保し、同意・ATT・バナーは UI が出てから少し待って始める（ブラウザ版は何もしない）。

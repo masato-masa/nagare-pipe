@@ -1,7 +1,8 @@
 export type Route =
   | { screen: 'home' }
   | { screen: 'select' }
-  | { screen: 'play'; levelId: string };
+  | { screen: 'play'; levelId: string }
+  | { screen: 'trial'; id: string }; // お試し版（ノードに数字を置く版。開発者メニューから）
 
 export function routeToHash(r: Route): string {
   switch (r.screen) {
@@ -11,6 +12,8 @@ export function routeToHash(r: Route): string {
       return '#/select';
     case 'play':
       return `#/play/${r.levelId}`;
+    case 'trial':
+      return `#/trial/${r.id}`;
   }
 }
 
@@ -19,6 +22,8 @@ export function hashToRoute(hash: string): Route {
   if (h === '/select') return { screen: 'select' };
   const m = /^\/play\/([\w-]+)$/.exec(h);
   if (m) return { screen: 'play', levelId: m[1]! };
+  const t = /^\/trial\/(T\d+)$/.exec(h);
+  if (t) return { screen: 'trial', id: t[1]! };
   return { screen: 'home' };
 }
 
