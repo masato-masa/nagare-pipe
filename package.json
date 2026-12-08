@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "vite --port 5441 --strictPort",
     "build": "tsc --noEmit && vite build",
-    "test": "node --experimental-strip-types scripts/audit.ts && node --experimental-strip-types scripts/trial-audit.ts",
+    "test": "node --experimental-strip-types scripts/audit.ts && node --experimental-strip-types scripts/trial-audit.ts && node --experimental-strip-types scripts/mix-audit.ts",
     "levels": "node --experimental-strip-types scripts/build-levels.ts",
     "touch": "node scripts/touch-audit.mjs http://localhost:5441",
     "touchsim": "node --experimental-strip-types scripts/touch-sim.ts",

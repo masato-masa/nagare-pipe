@@ -10,6 +10,7 @@ import { renderGame } from './ui/screens/game.ts';
 import { renderHome } from './ui/screens/home.ts';
 import { renderSelect } from './ui/screens/select.ts';
 import { renderTrial } from './ui/screens/trial.ts';
+import { renderMix } from './ui/screens/mix.ts';
 import { isNativeApp } from './native/platform.ts';
 
 const app = document.querySelector<HTMLElement>('#app')!;
@@ -29,6 +30,9 @@ router.onChange((route) => {
     // お試し版は 開発者メニュー（テスト用）から。アプリ版では 出さない
     if (isNativeApp || import.meta.env.MODE === 'app') router.go({ screen: 'home' });
     else cleanup = renderTrial(app, route.id, deps);
+  } else if (route.screen === 'mix') {
+    if (isNativeApp || import.meta.env.MODE === 'app') router.go({ screen: 'home' });
+    else cleanup = renderMix(app, route.id, deps);
   } else cleanup = renderGame(app, route.levelId, deps);
 });
 router.start();

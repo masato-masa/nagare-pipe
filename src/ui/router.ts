@@ -2,7 +2,8 @@ export type Route =
   | { screen: 'home' }
   | { screen: 'select' }
   | { screen: 'play'; levelId: string }
-  | { screen: 'trial'; id: string }; // お試し版（ノードに数字を置く版。開発者メニューから）
+  | { screen: 'trial'; id: string } // お試し版（ノードに数字を置く版。開発者メニューから）
+  | { screen: 'mix'; id: string }; // お試し版 2（道の数とノードの数を混ぜた版。開発者メニューから）
 
 export function routeToHash(r: Route): string {
   switch (r.screen) {
@@ -14,6 +15,8 @@ export function routeToHash(r: Route): string {
       return `#/play/${r.levelId}`;
     case 'trial':
       return `#/trial/${r.id}`;
+    case 'mix':
+      return `#/mix/${r.id}`;
   }
 }
 
@@ -24,6 +27,8 @@ export function hashToRoute(hash: string): Route {
   if (m) return { screen: 'play', levelId: m[1]! };
   const t = /^\/trial\/(T\d+)$/.exec(h);
   if (t) return { screen: 'trial', id: t[1]! };
+  const x = /^\/mix\/(M\d+)$/.exec(h);
+  if (x) return { screen: 'mix', id: x[1]! };
   return { screen: 'home' };
 }
 

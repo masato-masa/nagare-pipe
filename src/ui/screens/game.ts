@@ -1,7 +1,7 @@
 import { maybeShowInterstitial } from '../../native/ads.ts';
 import { getLevel, nextLevelId, worldIndexOf, ALL_LEVELS } from '../../levels.ts';
 import { TECH, errorsOf, hintFor, puzOf, valid, type Errs, type Hint } from '../../logic.ts';
-import { BAD, FLOOR, FLOOR_EDGE, HINT, INK, SOIL, SOIL_EDGE, TRAIL, arrowHead, artUrl, pic, preloadArt } from '../art.ts';
+import { BAD, FLOOR, FLOOR_EDGE, HINT, INK, TRAIL, arrowHead, artUrl, pic, preloadArt } from '../art.ts';
 import { iconBack, iconGear, iconHelp, iconHint, iconReset, iconUndo } from '../icons.ts';
 import { openHelpSheet, openSettingsSheet } from '../sheets.ts';
 import { sfx } from '../sfx.ts';
@@ -174,19 +174,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     gEnd.replaceChildren();
     gArrow.replaceChildren();
     const cs = L.cs;
-    const used = new Set<string>();
-    for (let v = 0; v < level.n; v++) used.add(`${2 * level.px[v]!},${2 * level.py[v]!}`);
-    level.e.forEach((ed, i) => {
-      used.add(segs[i]!.cell.join(','));
-      if (ed[0] < 0 || ed[1] < 0) used.add(`${2 * level.ex[i]![0]},${2 * level.ex[i]![1]}`);
-    });
-    let bg = '';
-    for (let r = 0; r < L.rows; r++)
-      for (let c = 0; c < L.cols; c++) {
-        if (used.has(`${c},${r}`)) continue;
-        const [x, y] = L.cellXY(c, r);
-        bg += `<rect x="${f1(x + 1)}" y="${f1(y + 1)}" width="${f1(cs - 2)}" height="${f1(cs - 2)}" rx="${f1(cs * 0.14)}" fill="${SOIL}" stroke="${SOIL_EDGE}" stroke-width="1" />`;
-      }
+    // どの 道にも 関わらない マスは 描かない（2026-12-08。盤は 部屋・道・入口・出口の マスだけ）
     let roads = '';
     let trails = '';
     let ends = '';
@@ -218,7 +206,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
         ends += `<g transform="translate(${f1(x)} ${f1(y)})"><rect x="${f1(-cs * 0.47)}" y="${f1(-cs * 0.47)}" width="${f1(cs * 0.94)}" height="${f1(cs * 0.94)}" rx="${f1(cs * 0.16)}" fill="${FLOOR}" stroke="${FLOOR_EDGE}" stroke-width="2" />${pic('cheese', cs * 0.8)}</g>`;
       }
     });
-    gPipe.innerHTML = bg + roads;
+    gPipe.innerHTML = roads;
     gWater.innerHTML = trails;
     gEnd.innerHTML = ends;
     gArrow.innerHTML = arrows;
