@@ -2,6 +2,7 @@
 // 読み込めて いない 音だけ WebAudio の 合成音で 代わりに 鳴らす。URL に ?mute を付けると鳴らさない。
 import { settings } from './storage.ts';
 import { isNativeApp } from '../native/platform.ts';
+import { createBgm } from './shared/bgm.ts';
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
@@ -42,7 +43,7 @@ type SampleName = 'cross' | 'conflict' | 'win';
 const sampleUrls = import.meta.glob('../assets/sfx/*.wav', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const buffers = new Map<SampleName, AudioBuffer>();
 /** 録音は ピーク 0.9 に そろえて あるので、役割に あわせて 下げる（にゃんどくと 同じ） */
-const SAMPLE_GAIN: Record<SampleName, number> = { cross: 0.22, conflict: 0.3, win: 0.7 };
+const SAMPLE_GAIN: Record<SampleName, number> = { cross: 0.22, conflict: 0.14, win: 0.7 };
 function loadSamples(ac: AudioContext): void {
   for (const [path, url] of Object.entries(sampleUrls)) {
     const m = /\/(\w+)\.wav$/.exec(path);
@@ -108,122 +109,15 @@ function tone(freq: number, dur: number, type: OscillatorType, vol: number, at =
   o.stop(t0 + dur + 0.03);
 }
 
-// ---- BGM（にゃんどくと 同じ Suno 有料プランで作った曲「Lilting Garden Path」（つなぎ目なしのループ加工済み）を <audio> で ループ。効果音の 入切とは 別） ----
-/** BGM の音量（にゃんどくと 同じ。効果音の 下で、考えるのを 邪魔しない 小ささ） */
-const BGM_GAIN = 0.1;
-const bgmUrl = Object.values(
-  import.meta.glob('../assets/bgm/main.mp3', { eager: true, query: '?url', import: 'default' }) as Record<string, string>,
-)[0];
-let bgmOn = !forceMute && settings.bgm();
-let bgmEl: HTMLAudioElement | null = null;
-let retryArmed = false;
-let bgmCtx: AudioContext | null = null;
-let bgmBus: GainNode | null = null;
-let bgmNode: MediaElementAudioSourceNode | null = null;
-
-function bgmElement(): HTMLAudioElement | null {
-  if (!bgmUrl || typeof Audio === 'undefined') return null;
-  if (!bgmEl) {
-    bgmEl = new Audio(bgmUrl);
-    bgmEl.preload = 'auto';
-    bgmEl.loop = true;
-  }
-  return bgmEl;
-}
-
-function startBgm(): void {
-  if (!bgmOn) return;
-  const el = bgmElement();
-  if (!el) return;
-  // iOS の WebView は <audio> の volume を無視するので、音量は WebAudio のゲインで下げる。
-  try {
-    if (!bgmCtx) {
-      bgmCtx = new AudioContext();
-      bgmBus = bgmCtx.createGain();
-      bgmBus.connect(bgmCtx.destination);
-    }
-    if (bgmCtx.state === 'suspended') void bgmCtx.resume();
-    if (!bgmNode) {
-      bgmNode = bgmCtx.createMediaElementSource(el);
-      bgmNode.connect(bgmBus!);
-    }
-    // すでに鳴っていれば何もしない（二重に始めない・音量の谷を作らない）
-    if (!el.paused && bgmCtx.state === 'running') return;
-    // 入りは 1.2 秒で ふわっと 上げる
-    const g = bgmBus!.gain;
-    g.cancelScheduledValues(bgmCtx.currentTime);
-    g.setValueAtTime(0.0001, bgmCtx.currentTime);
-    startBgmEnvelope();
-  } catch {
-    el.volume = BGM_GAIN; // WebAudio が使えなければ要素の音量で代用
-  }
-  if (el.paused) void el.play().catch(() => armRetry());
-}
-
-// ---- ループの継ぎ目を目立たせない: 曲の終わり約 2.5 秒で音量を下げ、頭の約 2.5 秒で上げる ----
-// <audio loop> の素の折り返しだとプチッと鳴るので、音量を曲の位置から決める（上限は BGM_GAIN）。
-const BGM_EDGE_FADE = 2.5;
-let bgmEnvTimer = 0;
-let bgmPlayStart = 0;
-function bgmEnvelope(): void {
-  const el = bgmEl;
-  if (!el || !bgmCtx || !bgmBus || el.paused) return;
-  const d = el.duration;
-  // 再生を始めた（再開した）直後は 1.2 秒かけて上げる
-  let k = Math.min(1, (performance.now() - bgmPlayStart) / 1200);
-  if (Number.isFinite(d) && d > BGM_EDGE_FADE * 2) {
-    k = Math.min(k, el.currentTime / BGM_EDGE_FADE, (d - el.currentTime) / BGM_EDGE_FADE);
-  }
-  k = Math.max(0, Math.min(1, k));
-  bgmBus.gain.setTargetAtTime(BGM_GAIN * k * k, bgmCtx.currentTime, 0.03);
-}
-function startBgmEnvelope(): void {
-  if (bgmEnvTimer || !bgmEl) return;
-  bgmEl.addEventListener('playing', () => {
-    bgmPlayStart = performance.now();
-  });
-  bgmPlayStart = performance.now();
-  bgmEnvTimer = window.setInterval(bgmEnvelope, 50);
-}
-
-function armRetry(): void {
-  if (retryArmed) return;
-  retryArmed = true;
-  const events = ['pointerdown', 'keydown'];
-  const go = (): void => {
-    for (const ev of events) window.removeEventListener(ev, go, true);
-    retryArmed = false;
-    window.setTimeout(startBgm, 0);
-  };
-  for (const ev of events) window.addEventListener(ev, go, true);
-}
-
-export const isBgmOn = (): boolean => bgmOn;
+// ---- BGM ----
+// 部品は shared-ui の bgm.ts（開いた瞬間に鳴らそうとし、ブラウザが止めたら最初のタッチ/キーで始める。2026-12-09）。
+// 曲はにゃんどくと同じ Suno 製「Lilting Garden Path」（つなぎ目なしのループ加工済み）。効果音の入切とは別に持つ。
+const bgmUrl = Object.values(import.meta.glob('../assets/bgm/main.mp3', { eager: true, query: '?url', import: 'default' }) as Record<string, string>)[0];
+const bgm = createBgm({ url: bgmUrl, on: !forceMute && settings.bgm(), native: isNativeApp });
+export const isBgmOn = (): boolean => bgm.isOn();
 export function setBgmOn(v: boolean): void {
-  bgmOn = v && !forceMute;
   settings.setBgm(v);
-  if (bgmOn) startBgm();
-  else bgmEl?.pause();
-}
-
-if (typeof document !== 'undefined') {
-  // 開いた時点から 読み始め、最初の 操作で 流れ始める
-  if (bgmOn) {
-    bgmElement();
-    // アプリ版（Capacitor）は起動直後から流す。iOS の WebView は <audio> の自動再生を許している。
-    // それでも AudioContext が止まったままなら、最初のタップで始める（armRetry）。
-    // ブラウザ版は自動再生の制限があるので、最初の操作まで待つ。
-    armRetry();
-    if (isNativeApp && !document.hidden) startBgm();
-  }
-  // 別の タブに 移ったら 止め、戻ったら 続きから
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) bgmEl?.pause();
-    else if (bgmOn && bgmEl && !retryArmed && bgmEl.currentTime > 0) {
-      void bgmCtx?.resume().catch(() => undefined);
-      void bgmEl.play().catch(() => armRetry());
-    }
-  });
+  bgm.setOn(v && !forceMute);
 }
 
 const buzz = (ms: number | number[]): void => {
@@ -285,15 +179,11 @@ export const sfx = {
     if (sample('cross', semis(-5), 0.9)) return;
     tone(980, 0.04, 'triangle', 0.03, 0, 900, 3000);
   },
-  /** 矛盾が ふえた */
+  /** ルール違反が ふえた（やわらかい「こつん」。下がる音は ブザーに 聞こえるので 使わない） */
   wrong(): void {
     if (!gate('wrong', 250)) return;
-    if (sample('conflict')) {
-      buzz(14);
-      return;
-    }
-    tone(170, 0.1, 'square', 0.025, 0, 120, 700);
-    buzz(14);
+    tone(264, 0.14, 'sine', 0.045, 0, 255, 1500);
+    buzz(8);
   },
   /** もどす / やり直し（ひくい 水音。録音を さげて 鳴らす） */
   back(): void {

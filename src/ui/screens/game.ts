@@ -1,4 +1,5 @@
 import { maybeShowInterstitial } from '../../native/ads.ts';
+import { createHintGate, hintBadgeValue } from '../shared/hint-quota.ts';
 import { getLevel, nextLevelId, worldIndexOf, ALL_LEVELS } from '../../levels.ts';
 import { TECH, errorsOf, hintFor, puzOf, valid, type Errs, type Hint } from '../../logic.ts';
 import { BAD, FLOOR, FLOOR_EDGE, HINT, INK, TRAIL, arrowHead, artUrl, pic, preloadArt } from '../art.ts';
@@ -19,6 +20,9 @@ const PAW_OFF = PAW('#E4DCD5');
 const reduced = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const SVGNS = 'http://www.w3.org/2000/svg';
 const f1 = (n: number): string => (Math.round(n * 10) / 10).toString();
+
+/** ヒントは 1 ステージ 3 回まで無料。以降は広告（アプリ版のみ。Web 版は無制限）。 */
+const hintGate = createHintGate('nagarepipe');
 
 export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () => void {
   const def = getLevel(levelId);
@@ -352,6 +356,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     sel = -1;
     setMsg('');
     deps.store.record(level.id, hintsUsed);
+    hintGate.forget(level.id);
     refresh();
     board.classList.add('solved');
     root.classList.add('is-cleared');
@@ -599,7 +604,14 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
         return 'オレンジの道を見てみよう';
     }
   };
-  const doHint = (): void => {
+  const updateHintBadge = (): void => {
+    const v = hintBadgeValue(hintGate.left(level.id));
+    const btn = q<HTMLButtonElement>('.hint-btn');
+    if (v === undefined) delete btn.dataset.hintLeft;
+    else btn.dataset.hintLeft = v;
+  };
+  updateHintBadge();
+  const doHint = async (): Promise<void> => {
     if (cleared) return;
     if (curHint && curHint.kind === 'move' && hintStage === 1) {
       hintStage = 2;
@@ -612,6 +624,10 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
       armHint();
       return;
     }
+    // 新しいヒントを出すときだけ回数を使う（2 段目の「答え」は数えない）。枠が切れていたら広告の案内。
+    const okHint = await hintGate.request(level.id);
+    updateHintBadge();
+    if (!okHint || cleared) return;
     clearHint();
     const hh = hintFor(P, val, level.sol, Math.max(level.use, 5));
     if (hh.kind === 'done') return;
@@ -672,7 +688,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     else if (el.closest('.settings-btn')) openSettingsSheet();
     else if (el.closest('.undo-btn')) undo();
     else if (el.closest('.retry-btn')) retry();
-    else if (el.closest('.hint-btn')) doHint();
+    else if (el.closest('.hint-btn')) void doHint();
     else if (el.closest('.next-btn') && next) {
       maybeShowInterstitial(stageNo(level.id));
       deps.go({ screen: 'play', levelId: next });
