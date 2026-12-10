@@ -624,7 +624,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
       noteMode = !noteMode;
       drawPad();
     } else if (el.closest('.clear-btn')) eraseSel();
-    else if (el.closest('.back-btn')) deps.go({ screen: 'select' });
+    else if (el.closest('.back-btn')) deps.go({ screen: 'home' }); // 戻る = タイトル（ステージ選択は経由しない）
     else if (el.closest('.help-btn')) openHelpSheet(wi);
     else if (el.closest('.settings-btn')) openSettingsSheet();
     else if (el.closest('.undo-btn')) undo();
