@@ -43,6 +43,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
   let val = Int8Array.from(given);
   let notes = new Int32Array(m);
   let sel = -1;
+  let armed = 0; // 数字を先に選んだ状態（0 = なし）。続けて道をタップすると、その数字が入る
   let noteMode = false;
   let undoStack: { v: Int8Array; n: Int32Array }[] = [];
   let stash: { v: Int8Array; n: Int32Array; undo: { v: Int8Array; n: Int32Array }[] } | null = null;
@@ -95,7 +96,6 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
       </div>
       <footer class="footer tools">
         <button class="mode-btn memo-btn" type="button" aria-pressed="false">メモ</button>
-        <button class="mode-btn clear-btn" type="button">消す</button>
         <button class="tool undo-btn" type="button" aria-label="一つ戻す" disabled>${iconUndo()}</button>
         <button class="tool retry-btn" type="button" aria-label="やり直し">${iconReset()}</button>
         <button class="tool hint-btn" type="button" aria-label="ヒント">${iconHint()}</button>
@@ -266,7 +266,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     const e = sel;
     padBtns.forEach((b) => {
       const v = Number(b.dataset.v);
-      const on = e >= 0 && (noteMode ? ((notes[e]! >> v) & 1) === 1 : val[e] === v);
+      const on = e >= 0 ? (noteMode ? ((notes[e]! >> v) & 1) === 1 : val[e] === v) : armed === v;
       b.classList.toggle('used', u.has(v) && !on);
       b.classList.toggle('free', !u.has(v) && !on && !cleared);
       b.classList.toggle('on', on);
@@ -401,28 +401,42 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
       }
     } else if (msgEl.classList.contains('note') || sel >= 0) setMsg(baseMsg());
   };
-  const press = (v: number): void => {
+  /** 道 i に 数字 v を 入れる（同じ数字が もう 入っていれば 消す。メモ中は 候補の 入切） */
+  const putAt = (i: number, v: number): void => {
     if (cleared) return;
-    if (sel < 0 || given[sel]) {
+    if (i < 0 || given[i]) {
       sfx.nope(); // 選んで いない道・はじめから 入っている道には 入れられない
       return;
     }
     snap();
     if (noteMode) {
-      if (val[sel]) {
+      if (val[i]) {
         undoStack.pop();
         return;
       }
-      notes[sel] = notes[sel]! ^ (1 << v);
-      afterEdit('note', v, sel);
-    } else if (val[sel] === v) {
-      val[sel] = 0;
-      afterEdit('erase', v, sel);
+      notes[i] = notes[i]! ^ (1 << v);
+      afterEdit('note', v, i);
+    } else if (val[i] === v) {
+      val[i] = 0;
+      afterEdit('erase', v, i);
     } else {
-      val[sel] = v;
-      notes[sel] = 0;
-      afterEdit('put', v, sel);
+      val[i] = v;
+      notes[i] = 0;
+      afterEdit('put', v, i);
     }
+  };
+  /** 数字ボタン: 道を 選んで いれば その道に 入れる。選んで いなければ 数字を 先に 選ぶ（もう一度で 解除） */
+  const press = (v: number): void => {
+    if (cleared) return;
+    if (sel >= 0) {
+      putAt(sel, v);
+      return;
+    }
+    armed = armed === v ? 0 : v;
+    if (armed) sfx.pick();
+    else sfx.deselect();
+    drawPad();
+    note();
   };
   const eraseSel = (): void => {
     if (cleared) return;
@@ -479,7 +493,8 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     const p = cleared ? null : d.up(x, y);
     if (!p) return;
     const i = pickEdge(p[0], p[1], geo, tuneNow());
-    if (i >= 0) select(i);
+    if (i >= 0 && armed) putAt(i, armed); // 数字を 先に 選んで いる 間は、道を タップするたびに 入る
+    else if (i >= 0) select(i);
     else if (sel >= 0) select(sel); // 何もない ところを タップ = 選択を はずす
   };
   const onCancel = (ev: PointerEvent): void => {
@@ -582,6 +597,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
       val[hh.edge] = hh.value;
       notes[hh.edge] = 0;
       sel = hh.edge;
+      armed = 0;
       afterEdit('put', hh.value, hh.edge);
     } else afterEdit('erase', 0, sel);
     if (!cleared) sfx.hint();
@@ -623,7 +639,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     if (el.closest('.memo-btn')) {
       noteMode = !noteMode;
       drawPad();
-    } else if (el.closest('.clear-btn')) eraseSel();
+    }
     else if (el.closest('.back-btn')) deps.go({ screen: 'home' }); // 戻る = タイトル（ステージ選択は経由しない）
     else if (el.closest('.help-btn')) openHelpSheet(wi);
     else if (el.closest('.settings-btn')) openSettingsSheet();
