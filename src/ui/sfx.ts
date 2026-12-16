@@ -3,6 +3,7 @@
 import { settings } from './storage.ts';
 import { isNativeApp } from '../native/platform.ts';
 import { createBgm } from './shared/bgm.ts';
+import { keepAudioContext } from './shared/audio-wake.ts';
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
@@ -15,23 +16,25 @@ export function setOn(v: boolean): void {
   settings.setSfx(v);
 }
 
+// AudioContext は shared-ui の audio-wake.ts が持つ（2026-12-16）。アプリに戻って止まったまま（iOS の 'interrupted'）なら、
+// 戻ったときと次の操作で resume() し、ダメなら作り直してこのつなぎ（setup）をやり直す。
+const keepCtx = keepAudioContext((ac) => {
+  const comp = ac.createDynamicsCompressor();
+  comp.threshold.value = -16;
+  comp.knee.value = 20;
+  comp.ratio.value = 6;
+  comp.attack.value = 0.003;
+  comp.release.value = 0.15;
+  master = ac.createGain();
+  master.gain.value = 0.85;
+  master.connect(comp).connect(ac.destination);
+  if (buffers.size === 0) loadSamples(ac); // 録音は別の AudioContext でも鳴らせるので、読み直さない
+});
+
 function audio(): AudioContext | null {
   if (!on) return null;
   try {
-    if (!ctx) {
-      ctx = new AudioContext();
-      const comp = ctx.createDynamicsCompressor();
-      comp.threshold.value = -16;
-      comp.knee.value = 20;
-      comp.ratio.value = 6;
-      comp.attack.value = 0.003;
-      comp.release.value = 0.15;
-      master = ctx.createGain();
-      master.gain.value = 0.85;
-      master.connect(comp).connect(ctx.destination);
-      loadSamples(ctx);
-    }
-    if (ctx.state === 'suspended') void ctx.resume();
+    ctx = keepCtx();
     return ctx;
   } catch {
     return null;
